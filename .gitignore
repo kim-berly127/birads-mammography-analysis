@@ -1,0 +1,35 @@
+# 数据与模型文件不进仓库（但保留字段说明）
+data/*
+!data/README.md
+*.csv
+*.xlsx
+*.xls
+*.parquet
+*.pkl
+*.joblib
+
+# 含个人与机构信息的原始交付物
+*.doc
+*.docx
+*.pptx
+*.ppt
+*.mp4
+*.zip
+
+# Jupyter
+.ipynb_checkpoints/
+*.nbconvert.ipynb
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+
+# 编辑器与系统文件
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+.DS_Store

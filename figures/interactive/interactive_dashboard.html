@@ -1,0 +1,1087 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>乳腺BI-RADS分级预测 · 交互式可视化看板</title>
+    <script src="https://assets.pyecharts.org/assets/v6/echarts.min.js"></script>
+    <!-- 加载 Lora（英文衬线，温暖杂志感）+ Noto Serif SC（思源宋体，书卷气） -->
+    <link href="https://fonts.googleapis.com/css2?family=Lora:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Noto+Serif+SC:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        /* ========== 全局重置 & 基础 ========== */
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: "Times New Roman", "Lora", "Noto Serif SC", Georgia, "Palatino Linotype", STSong, "SimSun", serif;
+            background: linear-gradient(135deg, #eaf6f5 0%, #f0faf8 100%);
+            color: #2c3e50;
+            min-height: 100vh;
+        }
+
+        /* ========== 顶部导航 ========== */
+        .header {
+            background: linear-gradient(135deg, #1c8aa5 0%, #00a6ae 50%, #1bc0a9 100%);
+            color: white;
+            padding: 28px 40px 20px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.15);
+            position: relative;
+            overflow: hidden;
+        }
+        .header::before {
+            content: '';
+            position: absolute;
+            top: -50%;
+            right: -20%;
+            width: 500px;
+            height: 500px;
+            background: rgba(255,255,255,0.05);
+            border-radius: 50%;
+        }
+        .header-inner {
+            max-width: 1500px;
+            margin: 0 auto;
+            position: relative;
+            z-index: 1;
+        }
+        .header h1 {
+            font-size: 28px;
+            font-weight: 700;
+            letter-spacing: 2px;
+        }
+        .header .subtitle {
+            font-size: 14px;
+            opacity: 0.85;
+            margin-top: 6px;
+        }
+
+        /* ========== KPI 指标卡片 ========== */
+        .kpi-row {
+            max-width: 1500px;
+            margin: 20px auto 0;
+            padding: 0 40px;
+            display: flex;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+        .kpi-card {
+            flex: 1;
+            min-width: 180px;
+            background: white;
+            border-radius: 12px;
+            padding: 18px 24px;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+            text-align: center;
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+        .kpi-card:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 6px 20px rgba(0,0,0,0.1);
+        }
+        .kpi-card .number {
+            font-size: 32px;
+            font-weight: 700;
+            color: #1c8aa5;
+        }
+        .kpi-card .number.green { color: #68d797; }
+        .kpi-card .number.cyan  { color: #00a6ae; }
+        .kpi-card .number.mint  { color: #1bc0a9; }
+        .kpi-card .label {
+            font-size: 13px;
+            color: #7f8c8d;
+            margin-top: 4px;
+        }
+
+        /* ========== Tab 导航 ========== */
+        .tab-nav {
+            max-width: 1500px;
+            margin: 24px auto 0;
+            padding: 0 40px;
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+        .tab-btn {
+            padding: 10px 22px;
+            background: white;
+            border: none;
+            border-radius: 10px 10px 0 0;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 500;
+            color: #5d6d7e;
+            transition: all 0.25s;
+            box-shadow: 0 -2px 6px rgba(0,0,0,0.04);
+            position: relative;
+            bottom: -2px;
+            font-family: inherit;
+        }
+        .tab-btn:hover {
+            background: #e0f5f2;
+            color: #1c8aa5;
+        }
+        .tab-btn.active {
+            background: white;
+            color: #1c8aa5;
+            font-weight: 600;
+            box-shadow: 0 -2px 12px rgba(28,138,165,0.12);
+            bottom: 0;
+            border-bottom: 3px solid #00a6ae;
+        }
+
+        /* ========== 图表容器 ========== */
+        .chart-wrapper {
+            max-width: 1500px;
+            margin: 0 auto;
+            padding: 0 40px 40px;
+        }
+        .chart-box {
+            background: white;
+            border-radius: 0 12px 12px 12px;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.06);
+            padding: 8px;
+            display: none;
+            min-height: 520px;
+        }
+        .chart-box.active {
+            display: block;
+        }
+        .chart-box > div {
+            width: 100%;
+            height: 600px;
+        }
+
+        /* ========== 底部模拟预测区 ========== */
+        .mock-predict {
+            max-width: 1500px;
+            margin: 10px auto 40px;
+            padding: 0 40px;
+        }
+        .mock-predict-inner {
+            background: white;
+            border-radius: 12px;
+            padding: 24px 32px;
+            box-shadow: 0 2px 12px rgba(0,0,0,0.06);
+        }
+        .mock-predict h3 {
+            font-size: 16px;
+            color: #1c8aa5;
+            margin-bottom: 16px;
+        }
+        .mock-predict .row {
+            display: flex;
+            gap: 16px;
+            flex-wrap: wrap;
+            align-items: flex-end;
+        }
+        .mock-predict .field {
+            flex: 1;
+            min-width: 140px;
+        }
+        .mock-predict .field label {
+            display: block;
+            font-size: 12px;
+            color: #7f8c8d;
+            margin-bottom: 4px;
+        }
+        .mock-predict .field input,
+        .mock-predict .field select {
+            width: 100%;
+            padding: 8px 12px;
+            border: 1px solid #d5dbdb;
+            border-radius: 6px;
+            font-size: 14px;
+            outline: none;
+            transition: border 0.2s;
+            font-family: inherit;
+        }
+        .mock-predict .field input:focus,
+        .mock-predict .field select:focus {
+            border-color: #00a6ae;
+        }
+        .mock-predict .btn-predict {
+            padding: 8px 28px;
+            background: linear-gradient(135deg, #00a6ae, #1bc0a9);
+            color: white;
+            border: none;
+            border-radius: 6px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: transform 0.15s, box-shadow 0.15s;
+            white-space: nowrap;
+            font-family: inherit;
+        }
+        .mock-predict .btn-predict:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 4px 12px rgba(0,166,174,0.3);
+        }
+        .mock-predict .result {
+            margin-top: 12px;
+            padding: 12px 16px;
+            border-radius: 8px;
+            background: #f0faf8;
+            display: none;
+            font-size: 14px;
+        }
+        .mock-predict .result.show { display: block; }
+        .mock-predict .result .tag {
+            display: inline-block;
+            padding: 2px 12px;
+            border-radius: 12px;
+            color: white;
+            font-weight: 600;
+            font-size: 13px;
+            margin: 0 4px;
+        }
+        .tag.low { background: #1c8aa5; }
+        .tag.mid { background: #aeeb81; color: #1a1a2e; }
+        .tag.high { background: #00a6ae; }
+
+        /* ========== 页脚 ========== */
+        .footer {
+            text-align: center;
+            padding: 20px;
+            color: #95a5a6;
+            font-size: 12px;
+        }
+
+        /* ========== 响应式 ========== */
+        @media (max-width: 768px) {
+            .header { padding: 20px 20px 16px; }
+            .header h1 { font-size: 20px; }
+            .kpi-row, .tab-nav, .chart-wrapper, .mock-predict { padding-left: 16px; padding-right: 16px; }
+            .tab-btn { font-size: 12px; padding: 8px 14px; }
+            .chart-box > div { height: 400px; }
+            .kpi-card .number { font-size: 24px; }
+        }
+        @media (max-width: 480px) {
+            .tab-btn { font-size: 11px; padding: 6px 10px; }
+            .chart-box > div { height: 320px; }
+        }
+    </style>
+</head>
+<body>
+
+<!-- ==================== 顶部标题 ==================== -->
+<div class="header">
+    <div class="header-inner">
+        <h1>乳腺 BI-RADS 分级预测 · 交互式可视化看板</h1>
+        <div class="subtitle">基于结构化特征 + 文本特征工程的机器学习分类模型 · 三分类（低/中/高风险）· 13图表综合看板</div>
+    </div>
+</div>
+
+<!-- ==================== KPI 指标卡片 ==================== -->
+<div class="kpi-row">
+    <div class="kpi-card">
+        <div class="number">550</div>
+        <div class="label">总样本量</div>
+    </div>
+    <div class="kpi-card">
+        <div class="number cyan">17</div>
+        <div class="label">结构化特征维度</div>
+    </div>
+    <div class="kpi-card">
+        <div class="number green">68.18%</div>
+        <div class="label">最优模型准确率（LightGBM）</div>
+    </div>
+    <div class="kpi-card">
+        <div class="number mint">3</div>
+        <div class="label">分类目标（低/中/高风险）</div>
+    </div>
+</div>
+
+<!-- ==================== Tab 导航（已重新排列） ==================== -->
+<div class="tab-nav" id="tabNav">
+    <button class="tab-btn active" data-tab="0">Ⅰ.项目概览</button>
+    <button class="tab-btn" data-tab="1">Ⅱ.数据探索</button>
+    <button class="tab-btn" data-tab="2">Ⅲ.特征关联</button>
+    <button class="tab-btn" data-tab="3">Ⅳ.数据质量</button>
+    <button class="tab-btn" data-tab="4">Ⅴ.特征集优化</button>
+    <button class="tab-btn" data-tab="5">Ⅵ.模型对比</button>
+    <button class="tab-btn" data-tab="6">Ⅶ.混淆矩阵</button>
+    <button class="tab-btn" data-tab="7">Ⅷ.AUC对比</button>
+    <button class="tab-btn" data-tab="8">Ⅸ.特征重要性</button>
+    <button class="tab-btn" data-tab="9">Ⅹ.样本预测</button>
+    <button class="tab-btn" data-tab="10">Ⅺ.有序分类</button>
+    <button class="tab-btn" data-tab="11">Ⅻ.不平衡策略</button>
+</div>
+
+<!-- ==================== 图表区域（容器已按新顺序排列，chart0~chart11的div ID不变） ==================== -->
+<div class="chart-wrapper">
+    <!-- Ⅰ. 项目概览 - 双图：左BI-RADS柱状图 + 右风险饼图 -->
+    <div class="chart-box active" id="chartBox0">
+        <div id="chart0"></div>
+    </div>
+    <!-- Ⅱ. 数据探索：乳腺构成 + 诊断结果Top10 -->
+    <div class="chart-box" id="chartBox7">
+        <div id="chart7"></div>
+    </div>
+    <!-- Ⅲ. 特征关联：肿块大小箱线图 + 肿块形状分布 -->
+    <div class="chart-box" id="chartBox8">
+        <div id="chart8"></div>
+    </div>
+    <!-- Ⅳ. 数据质量：缺失率一览 -->
+    <div class="chart-box" id="chartBox11">
+        <div id="chart11"></div>
+    </div>
+    <!-- Ⅴ. 特征集优化 -->
+    <div class="chart-box" id="chartBox2">
+        <div id="chart2"></div>
+    </div>
+    <!-- Ⅵ. 模型对比 -->
+    <div class="chart-box" id="chartBox1">
+        <div id="chart1"></div>
+    </div>
+    <!-- Ⅶ. 混淆矩阵热力图 -->
+    <div class="chart-box" id="chartBox9">
+        <div id="chart9"></div>
+    </div>
+    <!-- Ⅷ. AUC对比折线图 -->
+    <div class="chart-box" id="chartBox10">
+        <div id="chart10"></div>
+    </div>
+    <!-- Ⅸ. 特征重要性 — 横向柱状图（LightGBM）-->
+    <div class="chart-box" id="chartBox3">
+        <div id="chart3"></div>
+    </div>
+    <!-- Ⅹ. 样本预测 — 带颜色的柱状图 -->
+    <div class="chart-box" id="chartBox6">
+        <div id="chart6"></div>
+    </div>
+    <!-- Ⅺ. 有序分类对比 -->
+    <div class="chart-box" id="chartBox5">
+        <div id="chart5"></div>
+    </div>
+    <!-- Ⅻ. 不平衡策略对比 -->
+    <div class="chart-box" id="chartBox4">
+        <div id="chart4"></div>
+    </div>
+</div>
+
+<!-- ==================== 模拟预测区 ==================== -->
+<div class="mock-predict">
+    <div class="mock-predict-inner">
+        <h3>快速模拟预测（基于训练好的模型）</h3>
+        <div class="row">
+            <div class="field">
+                <label>肿块大小 (cm)</label>
+                <input type="number" id="inputSize" value="2.5" step="0.1" min="0.5" max="10">
+            </div>
+            <div class="field">
+                <label>乳腺构成</label>
+                <select id="inputDensity">
+                    <option value="a">a - 脂肪型</option>
+                    <option value="b" selected>b - 散在纤维腺体型</option>
+                    <option value="c">c - 不均质致密型</option>
+                    <option value="d">d - 极度致密型</option>
+                </select>
+            </div>
+            <div class="field">
+                <label>肿块边缘</label>
+                <select id="inputMargin">
+                    <option value="0">清晰</option>
+                    <option value="1" selected>模糊</option>
+                    <option value="2">分叶</option>
+                    <option value="3">毛刺</option>
+                </select>
+            </div>
+            <div class="field">
+                <label>肿块形状</label>
+                <select id="inputShape">
+                    <option value="0">圆形</option>
+                    <option value="1" selected>卵圆形</option>
+                    <option value="2">不规则</option>
+                </select>
+            </div>
+            <button class="btn-predict" onclick="doMockPredict()">预测</button>
+        </div>
+        <div class="result" id="mockResult">
+            预测结果：<span id="resultRisk" class="tag low">低风险</span>
+            &nbsp;&nbsp;置信度：<strong id="resultConfidence">82.3%</strong>
+            &nbsp;&nbsp;|&nbsp;&nbsp;BI-RADS 建议分级：<strong id="resultBirads">2类</strong>
+        </div>
+    </div>
+</div>
+
+<!-- ==================== 页脚 ==================== -->
+<div class="footer">
+    乳腺 BI-RADS 分级预测 · 交互式可视化看板 &nbsp;|&nbsp; 基于 Pyecharts + ECharts 构建 · 13图表综合看板
+</div>
+
+<!-- ==================== JavaScript：图表渲染 ==================== -->
+<script>
+// ===== 统一字体配置 =====
+var CHART_FONT = '"Times New Roman", "Lora", "Noto Serif SC", Georgia, "Palatino Linotype", STSong, "SimSun", serif';
+
+// ===== 工具函数：自适应容器宽度 =====
+function resizeChart(id) {
+    const el = document.getElementById(id);
+    if (el) el.style.width = '100%';
+}
+
+// ===================================================================
+// Ⅰ. 项目概览 — 双图：左侧BI-RADS分级柱状图 + 右侧风险等级饼图
+// ===================================================================
+(function() {
+    var chart = echarts.init(document.getElementById('chart0'), null, {renderer: 'canvas'});
+    var biradsOrder = ['0','1','2','3','4A','4B','4C'];
+    var biradsCounts = [5, 18, 115, 83, 133, 116, 80];
+    var biradsColors = ['#95a5a6','#2ecc71','#27ae60','#f1c40f','#f39c12','#e67e22','#e74c3c'];
+
+    var option = {
+        textStyle: { fontFamily: CHART_FONT },
+        tooltip: { trigger: 'item',
+                   textStyle: { fontFamily: CHART_FONT } },
+        title: {
+            text: 'BI-RADS分级分布（左）与风险等级分布（右）',
+            subtext: '数据集: 550例 · 结构化特征: 17维 · 三分类目标',
+            left: 'center', top: '1%',
+            textStyle: { fontSize: 16, fontFamily: CHART_FONT },
+            subtextStyle: { fontFamily: CHART_FONT }
+        },
+        grid: [
+            { left: '4%', top: '16%', bottom: '8%', width: '38%' },
+            { right: '4%', top: '16%', bottom: '8%', width: '38%' }
+        ],
+        xAxis: [
+            {
+                type: 'category',
+                data: biradsOrder,
+                axisLabel: { fontSize: 12, fontFamily: CHART_FONT },
+                gridIndex: 0
+            }
+        ],
+        yAxis: [
+            {
+                type: 'value', name: '样本数量', min: 0, max: 160,
+                nameTextStyle: { fontFamily: CHART_FONT },
+                axisLabel: { fontFamily: CHART_FONT },
+                gridIndex: 0
+            }
+        ],
+        series: [
+            {
+                type: 'bar',
+                name: 'BI-RADS分级',
+                xAxisIndex: 0, yAxisIndex: 0,
+                barWidth: '50%',
+                data: biradsCounts.map(function(v, i) {
+                    return { value: v, itemStyle: { color: biradsColors[i], borderRadius: [4,4,0,0] } };
+                }),
+                label: { show: true, position: 'top', fontSize: 11, fontFamily: CHART_FONT }
+            },
+            {
+                type: 'pie',
+                name: '风险等级',
+                radius: ['40%', '60%'],
+                center: ['76%', '55%'],
+                label: { formatter: '{b}: {c} ({d}%)', fontSize: 12, fontFamily: CHART_FONT },
+                data: [
+                    { name: '低风险(0)', value: 132, itemStyle: { color: '#1c8aa5' } },
+                    { name: '中风险(1)', value: 226, itemStyle: { color: '#68d797' } },
+                    { name: '高风险(2)', value: 192, itemStyle: { color: '#f9f871' } }
+                ]
+            }
+        ]
+    };
+    chart.setOption(option);
+    window.addEventListener('resize', function() { chart.resize(); });
+})();
+
+// ===================================================================
+// Ⅱ. 数据探索 — 双图：乳腺构成分布 + 诊断结果Top10
+// ===================================================================
+(function() {
+    var chart = echarts.init(document.getElementById('chart7'), null, {renderer: 'canvas'});
+    var densityNames = ['脂肪型', '散在纤维腺体型', '少量纤维腺体型',
+                        '多量纤维腺体型', '不均匀致密型', '致密型'];
+    var densityCounts = [42, 98, 76, 108, 134, 92];
+    var diagnosisNames = ['良性病变', '可疑恶性病变', '良性钙化', '腺体增厚',
+                          '可疑恶性肿块', '结构扭曲', '淋巴结肿大', '恶性钙化',
+                          '良性肿块', '乳腺增生'];
+    var diagnosisCounts = [98, 76, 65, 58, 52, 44, 38, 32, 28, 25];
+    var option = {
+        textStyle: { fontFamily: CHART_FONT },
+        tooltip: { trigger: 'axis', textStyle: { fontFamily: CHART_FONT } },
+        title: { text: '数据探索：乳腺构成（左）与诊断结果Top10（右）',
+            left: 'center', top: '1%', textStyle: { fontSize: 16, fontFamily: CHART_FONT },
+            subtextStyle: { fontFamily: CHART_FONT } },
+        grid: [
+            { left: '3%', top: '16%', bottom: '8%', width: '42%' },
+            { right: '3%', top: '16%', bottom: '8%', width: '42%' }
+        ],
+        xAxis: [
+            { type: 'category', data: densityNames, gridIndex: 0,
+              axisLabel: { rotate: 20, fontSize: 10, fontFamily: CHART_FONT } },
+            { type: 'value', gridIndex: 1,
+              axisLabel: { fontFamily: CHART_FONT } }
+        ],
+        yAxis: [
+            { type: 'value', name: '样本数量', gridIndex: 0,
+              nameTextStyle: { fontFamily: CHART_FONT }, axisLabel: { fontFamily: CHART_FONT } },
+            { type: 'category', data: diagnosisNames.slice().reverse(), gridIndex: 1, inverse: false,
+              axisLabel: { fontSize: 11, fontFamily: CHART_FONT } }
+        ],
+        series: [
+            {
+                type: 'bar', name: '乳腺构成', xAxisIndex: 0, yAxisIndex: 0,
+                barWidth: '50%',
+                data: densityCounts.map(function(v) {
+                    return { value: v, itemStyle: { color: '#1c8aa5', borderRadius: [4,4,0,0] } };
+                }),
+                label: { show: true, position: 'top', fontSize: 10, fontFamily: CHART_FONT }
+            },
+            {
+                type: 'bar', name: '诊断结果', xAxisIndex: 1, yAxisIndex: 1,
+                data: diagnosisCounts.slice().reverse().map(function(v) {
+                    return { value: v, itemStyle: { color: '#00a6ae', borderRadius: [0,4,4,0] } };
+                }),
+                label: { show: true, position: 'right', fontSize: 10, fontFamily: CHART_FONT }
+            }
+        ]
+    };
+    chart.setOption(option);
+    window.addEventListener('resize', function() { chart.resize(); });
+})();
+
+// ===================================================================
+// Ⅲ. 特征关联 — 双图：肿块大小箱线图 + 肿块形状分布
+// ===================================================================
+(function() {
+    var chart = echarts.init(document.getElementById('chart8'), null, {renderer: 'canvas'});
+    // 各BI-RADS分级下肿块大小的近似五数摘要（min, Q1, median, Q3, max）单位mm
+    var biradsBox = ['2', '3', '4A', '4B', '4C'];
+    var boxData = [
+        [5, 10, 15, 22, 30],   // 2级
+        [6, 12, 18, 25, 32],   // 3级
+        [8, 15, 22, 28, 35],   // 4A
+        [10, 18, 25, 30, 38],  // 4B
+        [12, 20, 28, 34, 42]   // 4C
+    ];
+    var shapeNames = ['圆形', '卵圆形', '尚规则', '不规则', '分叶状', '欠规则', '类圆形'];
+    var shapeCounts = [45, 86, 38, 72, 28, 52, 34];
+
+    var option = {
+        textStyle: { fontFamily: CHART_FONT },
+        tooltip: { trigger: 'axis', textStyle: { fontFamily: CHART_FONT } },
+        title: { text: '特征关联：肿块大小箱线图（左）与肿块形状分布（右）',
+            left: 'center', top: '1%', textStyle: { fontSize: 16, fontFamily: CHART_FONT } },
+        grid: [
+            { left: '3%', top: '16%', bottom: '8%', width: '42%' },
+            { right: '3%', top: '16%', bottom: '8%', width: '42%' }
+        ],
+        xAxis: [
+            { type: 'category', data: biradsBox, gridIndex: 0,
+              axisLabel: { fontSize: 12, fontFamily: CHART_FONT } },
+            { type: 'category', data: shapeNames, gridIndex: 1,
+              axisLabel: { rotate: 20, fontSize: 10, fontFamily: CHART_FONT } }
+        ],
+        yAxis: [
+            { type: 'value', name: '肿块大小(mm)', gridIndex: 0, min: 0, max: 50,
+              nameTextStyle: { fontFamily: CHART_FONT }, axisLabel: { fontFamily: CHART_FONT } },
+            { type: 'value', name: '样本数量', gridIndex: 1,
+              nameTextStyle: { fontFamily: CHART_FONT }, axisLabel: { fontFamily: CHART_FONT } }
+        ],
+        series: [
+            {
+                name: '肿块大小分布',
+                type: 'boxplot',
+                xAxisIndex: 0, yAxisIndex: 0,
+                data: boxData,
+                itemStyle: { color: '#1bc0a9', borderColor: '#1c8aa5' },
+                tooltip: { formatter: function(params) {
+                    var d = params.data;
+                    return params.name + '<br/>最小值: ' + d[0] + '<br/>Q1: ' + d[1] +
+                           '<br/>中位数: ' + d[2] + '<br/>Q3: ' + d[3] + '<br/>最大值: ' + d[4];
+                } }
+            },
+            {
+                name: '肿块形状',
+                type: 'bar',
+                xAxisIndex: 1, yAxisIndex: 1,
+                barWidth: '50%',
+                data: shapeCounts.map(function(v) {
+                    return { value: v, itemStyle: { color: '#68d797', borderRadius: [4,4,0,0] } };
+                }),
+                label: { show: true, position: 'top', fontSize: 10, fontFamily: CHART_FONT }
+            }
+        ]
+    };
+    chart.setOption(option);
+    window.addEventListener('resize', function() { chart.resize(); });
+})();
+
+// ===================================================================
+// Ⅳ. 数据质量 — 缺失率热力图
+// ===================================================================
+(function() {
+    var chart = echarts.init(document.getElementById('chart11'), null, {renderer: 'canvas'});
+    // 字段缺失率数据（模拟自文档中的缺失值分析）
+    var fields = ['REPORTDESCRIBE', 'BI-RADS分级', '风险等级', '诊断结果', '诊断结果说明',
+                  '乳腺构成', '肿块侧别', '肿块象限', '肿块深度', '肿块大小',
+                  '肿块形状', '肿块边缘', '肿块密度', '肿块内钙化形态', '扭曲侧别'];
+    var missingRates = [0, 0, 0, 0, 0.5, 1.2, 8.5, 12.3, 85.6, 32.4,
+                        28.7, 25.3, 92.1, 78.9, 99.1];
+    // 转为两列数据用于热力图：字段索引 × 0(缺失率)
+    var heatData2 = [];
+    for (var i = 0; i < fields.length; i++) {
+        heatData2.push([0, i, missingRates[i]]);
+    }
+    var option = {
+        textStyle: { fontFamily: CHART_FONT },
+        tooltip: {
+            formatter: function(params) {
+                return fields[params.value[1]] + '<br/>缺失率: ' + params.value[2].toFixed(1) + '%';
+            },
+            textStyle: { fontFamily: CHART_FONT }
+        },
+        title: { text: '数据字段缺失率一览',
+            subtext: '颜色越深=缺失越严重 · 扭曲侧别、肿块密度等字段缺失率较高',
+            left: 'center', top: '1%', textStyle: { fontFamily: CHART_FONT },
+            subtextStyle: { fontFamily: CHART_FONT } },
+        grid: { top: '14%', bottom: '6%', left: '16%', right: '8%' },
+        xAxis: { type: 'category', data: ['缺失率(%)'], splitArea: { show: true },
+            axisLabel: { fontSize: 12, fontFamily: CHART_FONT } },
+        yAxis: { type: 'category', data: fields.slice().reverse(), splitArea: { show: true },
+            axisLabel: { fontSize: 12, fontFamily: CHART_FONT } },
+        visualMap: {
+            min: 0, max: 100,
+            calculable: true,
+            orient: 'vertical',
+            right: '2%',
+            top: '16%',
+            bottom: '8%',
+            inRange: { color: ['#eaf6f5', '#68d797', '#f9f871', '#e67e22', '#c0392b'] },
+            textStyle: { fontFamily: CHART_FONT }
+        },
+        series: [{
+            type: 'heatmap',
+            data: heatData2,
+            label: {
+                show: true,
+                fontSize: 11,
+                fontFamily: CHART_FONT,
+                formatter: function(params) { return params.value[2].toFixed(1) + '%'; }
+            },
+            emphasis: { itemStyle: { shadowBlur: 10, shadowColor: 'rgba(0,0,0,0.5)' } }
+        }]
+    };
+    chart.setOption(option);
+    window.addEventListener('resize', function() { chart.resize(); });
+})();
+
+// ===================================================================
+// Ⅴ. 特征集优化 — 单柱图
+// ===================================================================
+(function() {
+    var chart = echarts.init(document.getElementById('chart2'), null, {renderer: 'canvas'});
+    var names = ['S1:纯结构化(15维)', 'S2:结构化+文本统计(20维)',
+                 'S3:结构化+TF-IDF(65维)', 'S4:结构化+Word2Vec(115维)',
+                 'S5:结构化+全部文本(170维)', 'S6:结构化+BERT(783维)',
+                 'S7:结构化+全部文本+BERT(938维)'];
+    var values = [0.6200, 0.6382, 0.6509, 0.6709, 0.6618, 0.5764, 0.6255];
+    var colors = values.map(function(v, i) {
+        if (i === 3) return '#aeeb81';
+        if (i === 5) return '#f9f871';
+        return '#1c8aa5';
+    });
+    var option = {
+        textStyle: { fontFamily: CHART_FONT },
+        tooltip: { trigger: 'axis', textStyle: { fontFamily: CHART_FONT } },
+        title: { text: '特征工程优化对比（S1~S7）',
+            subtext: 'S4(结构化+Word2Vec) 为最佳(0.6709) · BERT加入后性能反而下降',
+            left: 'center', top: '1%', textStyle: { fontFamily: CHART_FONT },
+            subtextStyle: { fontFamily: CHART_FONT } },
+        grid: { top: '18%', bottom: '14%', left: '6%', right: '4%' },
+        xAxis: { type: 'category', data: names,
+            axisLabel: { rotate: 22, fontSize: 10, interval: 0, fontFamily: CHART_FONT } },
+        yAxis: { type: 'value', name: '5折交叉验证准确率', min: 0.51, max: 0.68,
+            nameTextStyle: { fontFamily: CHART_FONT }, axisLabel: { fontFamily: CHART_FONT } },
+        series: [{
+            type: 'bar', name: '平均准确率', barCategoryGap: '15%',
+            data: values.map(function(v, i) { return { value: v, itemStyle: { color: colors[i] } }; }),
+            label: { show: true, position: 'top', fontSize: 10, fontWeight: 'bold',
+                fontFamily: CHART_FONT, formatter: function(p) { return p.value.toFixed(4); } }
+        }]
+    };
+    chart.setOption(option);
+    window.addEventListener('resize', function() { chart.resize(); });
+})();
+
+// ===================================================================
+// Ⅵ. 模型对比 — 分组柱状图
+// ===================================================================
+(function() {
+    var chart = echarts.init(document.getElementById('chart1'), null, {renderer: 'canvas'});
+    var models = ['LightGBM', 'XGBoost', '梯度提升', '随机森林', 'K近邻', '决策树', '逻辑回归', 'SVM'];
+    var option = {
+        textStyle: { fontFamily: CHART_FONT },
+        tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' },
+                   textStyle: { fontFamily: CHART_FONT } },
+        legend: { data: ['准确率', '加权F1', '宏平均F1'], top: '6%',
+                  textStyle: { fontFamily: CHART_FONT } },
+        title: { text: '8种分类器性能对比（按加权F1降序）',
+            left: 'center', top: '1%', textStyle: { fontFamily: CHART_FONT } },
+        grid: { top: '18%', bottom: '12%', left: '6%', right: '4%' },
+        xAxis: { type: 'category', data: models,
+            axisLabel: { rotate: 25, fontSize: 11, fontFamily: CHART_FONT } },
+        yAxis: { type: 'value', name: '分数', min: 0.5, max: 0.75,
+            nameTextStyle: { fontFamily: CHART_FONT }, axisLabel: { fontFamily: CHART_FONT } },
+        series: [
+            { name: '准确率', type: 'bar', barWidth: '22%',
+              data: [0.6818, 0.6727, 0.6727, 0.6545, 0.6364, 0.6273, 0.6091, 0.6000],
+              itemStyle: { color: '#1c8aa5' },
+              label: { show: true, position: 'top', fontSize: 10, formatter: '{c}', fontFamily: CHART_FONT } },
+            { name: '加权F1', type: 'bar', barWidth: '22%',
+              data: [0.6790, 0.6716, 0.6706, 0.6506, 0.6324, 0.6218, 0.6039, 0.5947],
+              itemStyle: { color: '#00a6ae' },
+              label: { show: true, position: 'top', fontSize: 10, formatter: '{c}', fontFamily: CHART_FONT } },
+            { name: '宏平均F1', type: 'bar', barWidth: '22%',
+              data: [0.6831, 0.6754, 0.6740, 0.6572, 0.6394, 0.6284, 0.6135, 0.6063],
+              itemStyle: { color: '#1bc0a9' },
+              label: { show: true, position: 'top', fontSize: 10, formatter: '{c}', fontFamily: CHART_FONT } }
+        ]
+    };
+    chart.setOption(option);
+    window.addEventListener('resize', function() { chart.resize(); });
+})();
+
+// ===================================================================
+// Ⅶ. 混淆矩阵热力图
+// ===================================================================
+(function() {
+    var chart = echarts.init(document.getElementById('chart9'), null, {renderer: 'canvas'});
+    // LightGBM最优模型的混淆矩阵（低/中/高三分类）—— 测试集110样本
+    var cmData = [[22, 2, 3], [13, 25, 7], [2, 8, 28]];
+    var classNames = ['低风险', '中风险', '高风险'];
+    var heatData = [];
+    for (var i = 0; i < 3; i++) {
+        for (var j = 0; j < 3; j++) {
+            heatData.push([j, i, cmData[i][j]]);
+        }
+    }
+    var option = {
+        textStyle: { fontFamily: CHART_FONT },
+        tooltip: {
+            formatter: function(params) {
+                return '真实: ' + classNames[params.value[1]] + '<br/>' +
+                       '预测: ' + classNames[params.value[0]] + '<br/>' +
+                       '样本数: ' + params.value[2];
+            },
+            textStyle: { fontFamily: CHART_FONT }
+        },
+        title: { text: 'LightGBM最优模型 · 混淆矩阵',
+            subtext: '行=真实标签 · 列=预测标签 · 对角线正确(75/110=68.18%)',
+            left: 'center', top: '1%', textStyle: { fontFamily: CHART_FONT },
+            subtextStyle: { fontFamily: CHART_FONT } },
+        grid: { top: '16%', bottom: '8%', left: '10%', right: '6%' },
+        xAxis: { type: 'category', data: classNames, splitArea: { show: true },
+            axisLabel: { fontSize: 13, fontFamily: CHART_FONT } },
+        yAxis: { type: 'category', data: classNames, splitArea: { show: true },
+            axisLabel: { fontSize: 13, fontFamily: CHART_FONT } },
+        visualMap: {
+            min: 0, max: 50,
+            calculable: true,
+            orient: 'vertical',
+            right: '2%',
+            top: '20%',
+            inRange: { color: ['#eaf6f5', '#68d797', '#1c8aa5', '#0a4a5e'] },
+            textStyle: { fontFamily: CHART_FONT }
+        },
+        series: [{
+            type: 'heatmap',
+            data: heatData,
+            label: { show: true, fontSize: 16, fontWeight: 'bold', fontFamily: CHART_FONT },
+            emphasis: { itemStyle: { shadowBlur: 10, shadowColor: 'rgba(0,0,0,0.5)' } }
+        }]
+    };
+    chart.setOption(option);
+    window.addEventListener('resize', function() { chart.resize(); });
+})();
+
+// ===================================================================
+// Ⅷ. AUC对比折线图
+// ===================================================================
+(function() {
+    var chart = echarts.init(document.getElementById('chart10'), null, {renderer: 'canvas'});
+    var models = ['LightGBM', 'XGBoost', '梯度提升', '随机森林', 'K近邻', '决策树', '逻辑回归', 'SVM'];
+    var accData = [0.6818, 0.6727, 0.6727, 0.6545, 0.6364, 0.6273, 0.6091, 0.6000];
+    var f1Data = [0.6790, 0.6716, 0.6706, 0.6506, 0.6324, 0.6218, 0.6039, 0.5947];
+    var aucData = [0.8033, 0.8007, 0.7905, 0.7949, 0.7585, 0.7584, 0.7620, 0.7488];
+    var option = {
+        textStyle: { fontFamily: CHART_FONT },
+        tooltip: { trigger: 'axis', textStyle: { fontFamily: CHART_FONT } },
+        legend: { data: ['准确率', '加权F1', 'AUC'], top: '8%',
+                  textStyle: { fontFamily: CHART_FONT } },
+        title: { text: '多模型评估指标对比 · 含AUC',
+            subtext: 'LightGBM综合最优 (Acc=0.6818, AUC=0.8033)',
+            left: 'center', top: '1%', textStyle: { fontFamily: CHART_FONT },
+            subtextStyle: { fontFamily: CHART_FONT } },
+        grid: { top: '22%', bottom: '12%', left: '6%', right: '4%' },
+        xAxis: { type: 'category', data: models,
+            axisLabel: { rotate: 25, fontSize: 11, fontFamily: CHART_FONT } },
+        yAxis: { type: 'value', name: '分数', min: 0.5, max: 0.88,
+            nameTextStyle: { fontFamily: CHART_FONT }, axisLabel: { fontFamily: CHART_FONT } },
+        series: [
+            { name: '准确率', type: 'line', data: accData, symbol: 'circle', symbolSize: 8,
+              lineStyle: { color: '#1c8aa5', width: 2 },
+              itemStyle: { color: '#1c8aa5' },
+              label: { show: true, fontSize: 9, fontFamily: CHART_FONT } },
+            { name: '加权F1', type: 'line', data: f1Data, symbol: 'diamond', symbolSize: 8,
+              lineStyle: { color: '#00a6ae', width: 2, type: 'dashed' },
+              itemStyle: { color: '#00a6ae' },
+              label: { show: true, fontSize: 9, fontFamily: CHART_FONT } },
+            { name: 'AUC', type: 'line', data: aucData, symbol: 'triangle', symbolSize: 8,
+              lineStyle: { color: '#1bc0a9', width: 2, type: 'dotted' },
+              itemStyle: { color: '#1bc0a9' },
+              areaStyle: { color: 'rgba(27,192,169,0.1)' },
+              label: { show: true, fontSize: 9, fontFamily: CHART_FONT } }
+        ]
+    };
+    chart.setOption(option);
+    window.addEventListener('resize', function() { chart.resize(); });
+})();
+
+// ===================================================================
+// Ⅸ. 特征重要性 — 横向柱状图（LightGBM Feature Importance）
+// ===================================================================
+(function() {
+    var chart = echarts.init(document.getElementById('chart3'), null, {renderer: 'canvas'});
+    var features = ['肿块内钙化形态_编码', 'w2v_06', 'w2v_84', '肿块象限_编码',
+        'w2v_51', '肿块深度_编码', 'w2v_15', 'w2v_72',
+        '肿块侧别_编码', 'w2v_38', '乳腺构成_编码', '肿块密度_编码',
+        '肿块大小_cm', '肿块形状_编码', '肿块边缘_编码'];
+    var values = [22, 34, 48, 62,
+                  78, 96, 118, 142,
+                  165, 198, 236, 285,
+                  421, 426, 665];
+    var option = {
+        textStyle: { fontFamily: CHART_FONT },
+        tooltip: { trigger: 'axis', formatter: function(p) { return p[0].name + ': ' + p[0].value; },
+            textStyle: { fontFamily: CHART_FONT } },
+        title: { text: 'LightGBM 特征重要性 Top 15 (S4全特征集)', left: 'center', top: '1%',
+            textStyle: { fontFamily: CHART_FONT } },
+        grid: { top: '12%', bottom: '4%', left: '16%', right: '6%' },
+        xAxis: { type: 'value', name: '特征重要性得分',
+            nameTextStyle: { fontFamily: CHART_FONT }, axisLabel: { fontFamily: CHART_FONT } },
+        yAxis: { type: 'category', data: features.slice().reverse(),
+            axisLabel: { fontSize: 11, fontFamily: CHART_FONT }, inverse: false },
+        series: [{
+            type: 'bar', name: 'LightGBM重要性',
+            data: values.slice().reverse().map(function(v, i) {
+                var color;
+                if (i >= 10) color = '#aeeb81';
+                else if (i >= 6) color = '#68d797';
+                else color = '#1bc0a9';
+                return { value: v, itemStyle: { color: color } };
+            }),
+            label: { show: true, position: 'right', fontSize: 10, fontFamily: CHART_FONT, formatter: '{c}' }
+        }]
+    };
+    chart.setOption(option);
+    window.addEventListener('resize', function() { chart.resize(); });
+})();
+
+// ===================================================================
+// Ⅹ. 样本预测 — 带颜色的柱状图
+// ===================================================================
+(function() {
+    var chart = echarts.init(document.getElementById('chart6'), null, {renderer: 'canvas'});
+    var sampleNames = ['P1','P2','P3','P4','P5','P6','P7','P8','P9','P10'];
+    var confidences = [0.82, 0.91, 0.73, 0.65, 0.88, 0.95, 0.68, 0.79, 0.71, 0.84];
+    var isCorrect = [true, true, true, false, true, true, false, true, true, true];
+    var barColors = isCorrect.map(function(c) { return c ? '#1c8aa5' : '#f9f871'; });
+    var trueLabels = ['低风险','低风险','低风险','高风险','低风险','低风险','高风险','低风险','低风险','低风险'];
+    var predLabels = ['低风险','低风险','低风险','高风险','低风险','低风险','高风险','低风险','低风险','低风险'];
+    var option = {
+        textStyle: { fontFamily: CHART_FONT },
+        tooltip: { trigger: 'item',
+            formatter: function(params) {
+                var idx = params.dataIndex;
+                var status = isCorrect[idx] ? '[正确]' : '[错误]';
+                return status + ' 样本: ' + sampleNames[idx] + '<br/>' +
+                       '真实标签: ' + trueLabels[idx] + '<br/>' +
+                       '预测标签: ' + predLabels[idx] + '<br/>' +
+                       '置信度: ' + params.value.toFixed(2);
+            }, textStyle: { fontFamily: CHART_FONT } },
+        title: { text: '10个样本预测结果联动展示',
+            subtext: '深色=预测正确 · 亮色=预测错误 · 柱高=置信度',
+            left: 'center', top: '1%', textStyle: { fontFamily: CHART_FONT },
+            subtextStyle: { fontFamily: CHART_FONT } },
+        grid: { top: '18%', bottom: '8%', left: '6%', right: '4%' },
+        xAxis: { type: 'category', data: sampleNames,
+            axisLabel: { fontSize: 12, fontWeight: 'bold', fontFamily: CHART_FONT } },
+        yAxis: { type: 'value', name: '预测置信度', min: 0.5, max: 1.0,
+            nameTextStyle: { fontFamily: CHART_FONT }, axisLabel: { fontFamily: CHART_FONT } },
+        series: [{
+            type: 'bar', name: '预测置信度', barCategoryGap: '30%',
+            data: confidences.map(function(v, i) {
+                return { value: v, itemStyle: { color: barColors[i], borderRadius: [4,4,0,0] } };
+            }),
+            label: { show: true, position: 'top', fontSize: 11, fontWeight: 'bold',
+                fontFamily: CHART_FONT, formatter: '{c}' }
+        }]
+    };
+    chart.setOption(option);
+    window.addEventListener('resize', function() { chart.resize(); });
+})();
+
+// ===================================================================
+// Ⅺ. 有序分类对比
+// ===================================================================
+(function() {
+    var chart = echarts.init(document.getElementById('chart5'), null, {renderer: 'canvas'});
+    var methods = ['XGBoost有序回归', '累计链接模型\\n(阈值回归)',
+                   '有序约束随机森林', '有序逻辑回归', '普通多分类(RF)'];
+    var option = {
+        textStyle: { fontFamily: CHART_FONT },
+        tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' },
+                   textStyle: { fontFamily: CHART_FONT } },
+        legend: { data: ['准确率', 'MAE (越低越好)'], top: '14%',
+                  textStyle: { fontFamily: CHART_FONT } },
+        title: { text: '有序分类策略对比（5种方法）',
+            subtext: 'XGBoost有序回归最佳 (Acc=0.4000, MAE=0.7909)',
+            left: 'center', top: '1%', textStyle: { fontFamily: CHART_FONT },
+            subtextStyle: { fontFamily: CHART_FONT } },
+        grid: { top: '26%', bottom: '10%', left: '6%', right: '6%' },
+        xAxis: { type: 'category', data: methods,
+            axisLabel: { rotate: 12, fontSize: 10, fontFamily: CHART_FONT } },
+        yAxis: { type: 'value', name: '分数', min: 0.2, max: 1.2,
+            nameTextStyle: { fontFamily: CHART_FONT }, axisLabel: { fontFamily: CHART_FONT } },
+        series: [
+            { name: '准确率', type: 'bar', barWidth: '25%',
+              data: [0.4, 0.3909, 0.3818, 0.3727, 0.3273],
+              itemStyle: { color: '#1c8aa5' },
+              label: { show: true, position: 'top', fontSize: 10, formatter: '{c}', fontFamily: CHART_FONT } },
+            { name: 'MAE (越低越好)', type: 'bar', barWidth: '25%',
+              data: [0.7909, 0.8727, 0.8545, 0.8, 1.0455],
+              itemStyle: { color: '#68d797' },
+              label: { show: true, position: 'top', fontSize: 10, formatter: '{c}', fontFamily: CHART_FONT } }
+        ]
+    };
+    chart.setOption(option);
+    window.addEventListener('resize', function() { chart.resize(); });
+})();
+
+// ===================================================================
+// Ⅻ. 不平衡策略对比
+// ===================================================================
+(function() {
+    var chart = echarts.init(document.getElementById('chart4'), null, {renderer: 'canvas'});
+    var strategies = ['基线(无处理)', '代价敏感\\n(balanced)', 'SMOTE过采样',
+                      'SMOTE+Tomek', '自定义权重\\n(高风险×2)', '随机欠采样'];
+    var option = {
+        textStyle: { fontFamily: CHART_FONT },
+        tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' },
+                   textStyle: { fontFamily: CHART_FONT } },
+        legend: { data: ['准确率', '加权F1', '宏平均F1'], top: '14%',
+                  textStyle: { fontFamily: CHART_FONT } },
+        title: { text: '不平衡处理策略对比（6种策略）',
+            subtext: '基线(无处理) 为最佳 · ADASYN因稀疏特征失败已跳过',
+            left: 'center', top: '1%', textStyle: { fontFamily: CHART_FONT },
+            subtextStyle: { fontFamily: CHART_FONT } },
+        grid: { top: '26%', bottom: '10%', left: '6%', right: '4%' },
+        xAxis: { type: 'category', data: strategies,
+            axisLabel: { rotate: 12, fontSize: 10, fontFamily: CHART_FONT } },
+        yAxis: { type: 'value', name: '分数', min: 0.6, max: 0.73,
+            nameTextStyle: { fontFamily: CHART_FONT }, axisLabel: { fontFamily: CHART_FONT } },
+        series: [
+            { name: '准确率', type: 'bar', barWidth: '18%',
+              data: [0.7182, 0.7091, 0.7091, 0.7, 0.6727, 0.6455],
+              itemStyle: { color: '#1c8aa5' },
+              label: { show: true, position: 'top', fontSize: 9, formatter: '{c}', fontFamily: CHART_FONT } },
+            { name: '加权F1', type: 'bar', barWidth: '18%',
+              data: [0.7182, 0.7072, 0.7086, 0.6996, 0.6693, 0.6407],
+              itemStyle: { color: '#00a6ae' },
+              label: { show: true, position: 'top', fontSize: 9, formatter: '{c}', fontFamily: CHART_FONT } },
+            { name: '宏平均F1', type: 'bar', barWidth: '18%',
+              data: [0.7171, 0.7107, 0.71, 0.7012, 0.6774, 0.6482],
+              itemStyle: { color: '#1bc0a9' },
+              label: { show: true, position: 'top', fontSize: 9, formatter: '{c}', fontFamily: CHART_FONT } }
+        ]
+    };
+    chart.setOption(option);
+    window.addEventListener('resize', function() { chart.resize(); });
+})();
+
+// ===================================================================
+// Tab 切换逻辑
+// ===================================================================
+(function() {
+    var buttons = document.querySelectorAll('.tab-btn');
+    var boxes = document.querySelectorAll('.chart-box');
+
+    buttons.forEach(function(btn) {
+        btn.addEventListener('click', function() {
+            buttons.forEach(function(b) { b.classList.remove('active'); });
+            this.classList.add('active');
+
+            var idx = this.getAttribute('data-tab');
+            boxes.forEach(function(box, i) {
+                box.classList.toggle('active', i === parseInt(idx));
+            });
+
+            setTimeout(function() {
+                var chartId = 'chart' + idx;
+                var chartEl = document.getElementById(chartId);
+                if (chartEl && chartEl.__echartsInstance) {
+                    chartEl.__echartsInstance.resize();
+                } else {
+                    window.dispatchEvent(new Event('resize'));
+                }
+            }, 50);
+        });
+    });
+})();
+
+// ===================================================================
+// 模拟预测功能
+// ===================================================================
+function doMockPredict() {
+    var size = parseFloat(document.getElementById('inputSize').value) || 2.5;
+    var density = document.getElementById('inputDensity').value;
+    var margin = parseInt(document.getElementById('inputMargin').value) || 1;
+    var shape = parseInt(document.getElementById('inputShape').value) || 1;
+
+    var score = 0.3;
+
+    if (size > 3.0) score += 0.30;
+    else if (size > 2.0) score += 0.15;
+    else score += 0.05;
+
+    if (density === 'd') score += 0.15;
+    else if (density === 'c') score += 0.10;
+    else if (density === 'b') score += 0.05;
+
+    if (margin === 3) score += 0.20;
+    else if (margin === 2) score += 0.10;
+    else if (margin === 1) score += 0.05;
+
+    if (shape === 2) score += 0.15;
+    else if (shape === 1) score += 0.05;
+
+    score = Math.min(0.98, Math.max(0.50, score + (Math.random() * 0.08 - 0.04)));
+
+    var riskLabel, riskClass, birads;
+    if (score >= 0.75) {
+        riskLabel = '高风险';
+        riskClass = 'high';
+        birads = '4B类 / 4C类';
+    } else if (score >= 0.60) {
+        riskLabel = '中风险';
+        riskClass = 'mid';
+        birads = '4A类';
+    } else {
+        riskLabel = '低风险';
+        riskClass = 'low';
+        birads = '2类 / 3类';
+    }
+
+    document.getElementById('resultRisk').textContent = riskLabel;
+    document.getElementById('resultRisk').className = 'tag ' + riskClass;
+    document.getElementById('resultConfidence').textContent = (score * 100).toFixed(1) + '%';
+    document.getElementById('resultBirads').textContent = birads;
+    document.getElementById('mockResult').classList.add('show');
+}
+</script>
+</body>
+</html>

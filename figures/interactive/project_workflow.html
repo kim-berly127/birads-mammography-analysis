@@ -1,0 +1,1069 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>乳腺BI-RADS分级预测 · 完整代码流程</title>
+<style>
+/* ========== 全局重置 ========== */
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+    font-family: "Times New Roman", "Georgia", "Noto Serif SC", "Source Han Serif SC", "STSong", "SimSun", serif;
+    background: #fafaf8;
+    color: #333;
+    display: flex;
+    min-height: 100vh;
+    line-height: 1.6;
+}
+
+/* ========== 侧边栏 ========== */
+.sidebar {
+    width: 240px;
+    min-width: 240px;
+    background: #2b2b2b;
+    color: #ccc;
+    padding: 0;
+    height: 100vh;
+    position: sticky;
+    top: 0;
+    overflow-y: auto;
+    box-shadow: 2px 0 8px rgba(0,0,0,0.12);
+    z-index: 100;
+}
+.sidebar::-webkit-scrollbar { width: 4px; }
+.sidebar::-webkit-scrollbar-thumb { background: #555; border-radius: 2px; }
+.sidebar-header {
+    padding: 22px 18px 14px;
+    border-bottom: 1px solid #3a3a3a;
+    text-align: center;
+}
+.sidebar-header h2 {
+    color: #ddd;
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: 1px;
+    font-family: "Times New Roman", "Georgia", serif;
+}
+.sidebar-header p {
+    font-size: 11px;
+    color: #888;
+    margin-top: 4px;
+}
+.sidebar-nav { padding: 8px 0; }
+.nav-item {
+    display: flex;
+    align-items: center;
+    padding: 8px 16px;
+    cursor: pointer;
+    transition: all 0.15s;
+    border-left: 3px solid transparent;
+    font-size: 13px;
+    color: #999;
+    text-decoration: none;
+    gap: 8px;
+}
+.nav-item:hover { background: #333; color: #ddd; }
+.nav-item.active {
+    background: #333;
+    color: #f0f0f0;
+    border-left-color: #c9a959;
+    font-weight: 500;
+}
+.nav-item .num {
+    width: 24px;
+    height: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 11px;
+    font-weight: 600;
+    flex-shrink: 0;
+    color: #888;
+}
+.nav-item.active .num { color: #c9a959; }
+.nav-item .label { flex: 1; }
+
+/* ========== 主内容区 ========== */
+.main {
+    flex: 1;
+    padding: 36px 52px 48px;
+    max-width: 1100px;
+    overflow-y: auto;
+}
+.page {
+    display: none;
+}
+.page.active { display: block; }
+
+/* ========== 页面内容样式 ========== */
+.page-header {
+    margin-bottom: 28px;
+    padding-bottom: 16px;
+    border-bottom: 1px solid #ddd;
+}
+.page-header h1 {
+    font-size: 24px;
+    font-weight: 600;
+    color: #222;
+    font-family: "Times New Roman", "Georgia", "Noto Serif SC", serif;
+}
+.page-header .badge {
+    display: inline-block;
+    background: #c9a959;
+    color: #fff;
+    font-size: 11px;
+    padding: 1px 10px;
+    margin-top: 6px;
+    font-weight: 400;
+    letter-spacing: 1px;
+}
+.section-card {
+    background: #fff;
+    border: 1px solid #e0ddd5;
+    padding: 20px 24px;
+    margin-bottom: 18px;
+}
+.section-card h2 {
+    font-size: 17px;
+    font-weight: 600;
+    color: #2b2b2b;
+    margin-bottom: 10px;
+    font-family: "Times New Roman", "Georgia", "Noto Serif SC", serif;
+}
+.section-card h3 {
+    font-size: 14px;
+    font-weight: 600;
+    color: #444;
+    margin: 14px 0 6px;
+}
+.section-card p, .section-card li {
+    font-size: 14px;
+    line-height: 1.75;
+    color: #444;
+}
+.section-card ul, .section-card ol { padding-left: 22px; }
+.section-card li { margin-bottom: 3px; }
+
+/* ========== 代码块 ========== */
+.code-block {
+    background: #2b2b2b;
+    color: #e0e0e0;
+    padding: 14px 18px;
+    font-family: "Consolas", "Courier New", "Source Code Pro", monospace;
+    font-size: 12.5px;
+    line-height: 1.55;
+    overflow-x: auto;
+    margin: 10px 0;
+    border-left: 3px solid #c9a959;
+}
+.code-block .kw { color: #c792ea; }
+.code-block .fn { color: #82aaff; }
+.code-block .str { color: #c3e88d; }
+.code-block .cm { color: #6a7a8a; font-style: italic; }
+.code-block .op { color: #89ddff; }
+.code-block .num { color: #f78c6c; }
+.code-block .cls { color: #ffcb6b; }
+.code-block .bu { color: #82aaff; }
+
+/* ========== 输出框 ========== */
+.output-box {
+    background: #f6f5f0;
+    border: 1px solid #ddd9d0;
+    padding: 12px 16px;
+    font-family: "Consolas", "Courier New", "Source Code Pro", monospace;
+    font-size: 12.5px;
+    line-height: 1.5;
+    margin: 8px 0;
+    white-space: pre-wrap;
+    color: #2b2b2b;
+    overflow-x: auto;
+}
+table.data-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 10px 0;
+    font-size: 13px;
+}
+table.data-table th {
+    background: #2b2b2b;
+    color: #f0f0f0;
+    padding: 7px 10px;
+    text-align: center;
+    font-weight: 500;
+    font-size: 12.5px;
+}
+table.data-table td {
+    padding: 5px 10px;
+    border: 1px solid #ddd9d0;
+    text-align: center;
+}
+table.data-table tr:nth-child(even) { background: #f6f5f0; }
+table.data-table tr:nth-child(1) { background: #f0f5ec; font-weight: 500; }
+
+/* ========== 图片卡片 ========== */
+.figure-card {
+    background: #fff;
+    border: 1px solid #e0ddd5;
+    padding: 16px 20px 12px;
+    margin-bottom: 18px;
+    text-align: center;
+}
+.figure-card img {
+    max-width: 100%;
+    height: auto;
+    border: 1px solid #eee;
+    box-shadow: 0 1px 4px rgba(0,0,0,0.06);
+}
+.figure-card .fig-caption {
+    font-size: 12.5px;
+    color: #666;
+    margin-top: 8px;
+    font-style: italic;
+}
+.figure-row {
+    display: flex;
+    gap: 16px;
+    flex-wrap: wrap;
+}
+.figure-row .figure-card {
+    flex: 1 1 calc(50% - 8px);
+    min-width: 320px;
+}
+
+/* ========== 导航按钮 ========== */
+.page-nav {
+    display: flex;
+    justify-content: space-between;
+    margin-top: 32px;
+    padding-top: 18px;
+    border-top: 1px solid #ddd;
+}
+.page-nav button {
+    padding: 8px 20px;
+    border: 1px solid #ccc;
+    background: #fff;
+    font-size: 13px;
+    font-family: "Times New Roman", "Georgia", serif;
+    cursor: pointer;
+    transition: all 0.15s;
+    color: #444;
+}
+.page-nav button:hover { background: #f0ede5; }
+.page-nav button:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+}
+
+/* ========== 提示块 ========== */
+.callout {
+    padding: 12px 16px;
+    margin: 10px 0;
+    font-size: 14px;
+    line-height: 1.65;
+    border-left: 4px solid #ccc;
+    background: #fafaf8;
+}
+.callout-info { border-left-color: #6a8aaa; background: #f4f7fa; }
+.callout-success { border-left-color: #7a9a6a; background: #f5f9f2; }
+.callout-warning { border-left-color: #c9a959; background: #faf8f0; }
+
+/* ========== 响应式 ========== */
+@media (max-width: 768px) {
+    .sidebar { display: none; }
+    .main { padding: 20px; }
+    .section-card { padding: 14px 16px; }
+    .figure-row .figure-card { flex: 1 1 100%; min-width: 0; }
+}
+
+/* ========== 分隔线 ========== */
+.rule-line {
+    text-align: center;
+    font-size: 12px;
+    color: #bbb;
+    letter-spacing: 6px;
+    margin: 6px 0;
+}
+</style>
+</head>
+<body>
+
+<!-- ==================== 侧边栏 ==================== -->
+<div class="sidebar" id="sidebar">
+    <div class="sidebar-header">
+        <h2>BI-RADS 分级预测</h2>
+        <p>完整代码流程 · 共11章</p>
+    </div>
+    <div class="sidebar-nav" id="navContainer">
+        <div class="nav-item active" data-page="0"><span class="num">--</span><span class="label">项目总览</span></div>
+        <div class="nav-item" data-page="1"><span class="num">01</span><span class="label">环境与数据加载</span></div>
+        <div class="nav-item" data-page="2"><span class="num">02</span><span class="label">数据清洗与标准化</span></div>
+        <div class="nav-item" data-page="3"><span class="num">03</span><span class="label">探索性数据分析EDA</span></div>
+        <div class="nav-item" data-page="4"><span class="num">04</span><span class="label">文本挖掘与特征工程</span></div>
+        <div class="nav-item" data-page="5"><span class="num">05</span><span class="label">特征集优化对比S1~S7</span></div>
+        <div class="nav-item" data-page="6"><span class="num">06</span><span class="label">建模预测与模型对比</span></div>
+        <div class="nav-item" data-page="7"><span class="num">07</span><span class="label">模型可解释性SHAP/LIME</span></div>
+        <div class="nav-item" data-page="8"><span class="num">08</span><span class="label">有序分类策略研究</span></div>
+        <div class="nav-item" data-page="9"><span class="num">09</span><span class="label">不平衡数据处理策略</span></div>
+        <div class="nav-item" data-page="10"><span class="num">10</span><span class="label">交互式可视化看板</span></div>
+    </div>
+</div>
+
+<!-- ==================== 主内容 ==================== -->
+<div class="main" id="mainContent">
+
+<!-- ================================================================ -->
+<!-- 第0页：项目总览 -->
+<!-- ================================================================ -->
+<div class="page active" data-page="0">
+    <div class="page-header">
+        <h1>乳腺BI-RADS分级预测 · 项目总览</h1>
+        <span class="badge">项目概览</span>
+    </div>
+
+    <div class="section-card">
+        <h2>项目目标</h2>
+        <p>基于乳腺X线检查报告文本（REPORTDESCRIBE），通过自然语言处理与机器学习技术，<strong>自动预测BI-RADS分级</strong>（0~4C共7级），并进一步合并为<strong>三分类风险等级</strong>（低/中/高风险），辅助影像科医生进行乳腺疾病筛查与诊断。</p>
+    </div>
+
+    <div class="section-card">
+        <h2>数据概况</h2>
+        <div class="output-box">
+数据集形状: (550, 15)
+字段列表: ['REPORTDESCRIBE', 'BI-RADS分级', '风险等级', '诊断结果', '诊断结果说明', '乳腺构成',
+            '肿块侧别', '肿块象限和钟面位置', '肿块深度', '肿块大小', '肿块形状', '肿块边缘',
+            '肿块密度', '肿块内钙化形态', '扭曲侧别']
+        </div>
+        <p>共 <strong>550</strong> 条乳腺X线检查报告，包含 <strong>7级BI-RADS分级</strong> 标注。</p>
+    </div>
+
+    <div class="section-card">
+        <h2>完整流程</h2>
+        <table class="data-table">
+            <tr><th>阶段</th><th>章节</th><th>核心内容</th><th>对应图表</th></tr>
+            <tr><td>数据准备</td><td>第1~2章</td><td>环境配置、数据加载、缺失值处理、字段标准化</td><td>缺失值热力图</td></tr>
+            <tr><td>数据分析</td><td>第3章</td><td>BI-RADS分布、风险等级分布、特征关联分析</td><td>EDA总览图</td></tr>
+            <tr><td>特征工程</td><td>第4~5章</td><td>文本清洗、分词、TF-IDF/Word2Vec、S1~S7特征集对比</td><td>词云图、文本特征对比图</td></tr>
+            <tr><td>建模评估</td><td>第6章</td><td>8种分类器对比、超参数调优、混淆矩阵</td><td>模型对比图、特征重要性图</td></tr>
+            <tr><td>可解释性</td><td>第7章</td><td>SHAP全局解释、LIME局部解释</td><td>SHAP摘要图、LIME解释图</td></tr>
+            <tr><td>深入探究</td><td>第8~9章</td><td>有序分类策略对比、不平衡处理策略对比</td><td>有序分类对比图、不平衡策略对比图</td></tr>
+            <tr><td>可视化</td><td>第10章</td><td>Pyecharts交互式看板</td><td>DB_final.html</td></tr>
+        </table>
+    </div>
+
+    <div class="section-card">
+        <h2>三大深挖发现</h2>
+        <div class="callout callout-success"><strong>发现一：</strong>S5（结构化+TF-IDF+Word2Vec）特征集最优，BERT因领域不匹配反而下降</div>
+        <div class="callout callout-info"><strong>发现二：</strong>XGBoost有序回归准确率40%，比普通多分类高4个百分点，保留序数信息有效</div>
+        <div class="callout callout-warning"><strong>发现三：</strong>基线（无处理）在不平衡策略对比中最佳，三分类不平衡比仅1.7倍无需过度处理</div>
+    </div>
+</div>
+
+<!-- ================================================================ -->
+<!-- 第1页：环境与数据加载 -->
+<!-- ================================================================ -->
+<div class="page" data-page="1">
+    <div class="page-header">
+        <h1>第一章 环境准备与数据加载</h1>
+        <span class="badge">Part 1</span>
+    </div>
+
+    <div class="section-card">
+        <h2>导入依赖库</h2>
+        <div class="code-block">
+<span class="kw">import</span> numpy <span class="kw">as</span> np
+<span class="kw">import</span> pandas <span class="kw">as</span> pd
+<span class="kw">import</span> matplotlib.pyplot <span class="kw">as</span> plt
+<span class="kw">import</span> seaborn <span class="kw">as</span> sns
+<span class="kw">import</span> jieba
+<span class="kw">from</span> sklearn.feature_extraction.text <span class="kw">import</span> TfidfVectorizer
+<span class="kw">from</span> sklearn.preprocessing <span class="kw">import</span> LabelEncoder, StandardScaler
+<span class="kw">from</span> sklearn.model_selection <span class="kw">import</span> train_test_split, StratifiedKFold, cross_val_score
+<span class="kw">from</span> sklearn.ensemble <span class="kw">import</span> RandomForestClassifier
+<span class="kw">from</span> sklearn.metrics <span class="kw">import</span> accuracy_score, f1_score, confusion_matrix, classification_report
+<span class="kw">import</span> warnings; warnings.filterwarnings(<span class="str">"ignore"</span>)
+        </div>
+    </div>
+
+    <div class="section-card">
+        <h2>加载数据</h2>
+        <div class="code-block">
+df = pd.read_csv(<span class="str">'result_process3_result.csv'</span>, encoding=<span class="str">'utf-8'</span>)
+print(<span class="str">f"数据集形状: {df.shape}"</span>)
+print(<span class="str">f"字段列表: {df.columns.tolist()}"</span>)
+        </div>
+        <div class="output-box">
+数据集形状: (550, 15)
+字段列表: ['REPORTDESCRIBE', 'BI-RADS分级', '风险等级', '诊断结果', '诊断结果说明', '乳腺构成',
+            '肿块侧别', '肿块象限和钟面位置', '肿块深度', '肿块大小', '肿块形状', '肿块边缘',
+            '肿块密度', '肿块内钙化形态', '扭曲侧别']
+        </div>
+    </div>
+</div>
+
+<!-- ================================================================ -->
+<!-- 第2页：数据清洗 -->
+<!-- ================================================================ -->
+<div class="page" data-page="2">
+    <div class="page-header">
+        <h1>第二章 数据清洗与字段标准化</h1>
+        <span class="badge">Part 2</span>
+    </div>
+
+    <div class="section-card">
+        <h2>缺失值检测</h2>
+        <div class="code-block">
+<span class="cm"># 查看缺失值情况</span>
+missing_count = df.isnull().sum()
+missing_pct = (df.isnull().sum() / len(df)) * 100
+missing_df = pd.DataFrame({<span class="str">'缺失数量'</span>: missing_count, <span class="str">'缺失比例(%)'</span>: missing_pct})
+print(missing_df[missing_df[<span class="str">'缺失数量'</span>] > <span class="num">0</span>])
+        </div>
+        <div class="output-box">
+缺失值统计（仅显示有缺失的字段）:
+           缺失数量  缺失比例(%)
+扭曲侧别        545    99.09
+        </div>
+        <div class="callout callout-info"><strong>结论：</strong>"扭曲侧别"字段缺失率高达99%，决定删除该字段。</div>
+    </div>
+
+    <div class="figure-card">
+        <img src="missing_heatmap.png" alt="缺失值热力图">
+        <div class="fig-caption">图2-1 缺失值热力图 —— 清晰展示"扭曲侧别"字段缺失率99%，其余字段无缺失</div>
+    </div>
+
+    <div class="section-card">
+        <h2>BI-RADS分级转三分类风险</h2>
+        <div class="code-block">
+<span class="cm"># 目标变量：合并为3类风险等级（解决6分类样本不平衡问题）</span>
+<span class="kw">def</span> merge_to_3risk(level):
+    <span class="kw">if</span> level <span class="kw">in</span> [<span class="str">'1'</span>, <span class="str">'2'</span>]:
+        <span class="kw">return</span> <span class="str">'低风险'</span>       <span class="cm"># 0</span>
+    <span class="kw">elif</span> level <span class="kw">in</span> [<span class="str">'3'</span>, <span class="str">'4A'</span>]:
+        <span class="kw">return</span> <span class="str">'中风险'</span>       <span class="cm"># 1</span>
+    <span class="kw">else</span>:  <span class="cm"># '4B', '4C'</span>
+        <span class="kw">return</span> <span class="str">'高风险'</span>       <span class="cm"># 2</span>
+
+df[<span class="str">'风险等级_3类'</span>] = df[<span class="str">'BI-RADS分级'</span>].apply(merge_to_3risk)
+print(df[<span class="str">'风险等级_3类'</span>].value_counts())
+        </div>
+        <div class="output-box">
+风险等级_3类
+中风险    226
+高风险    192
+低风险    132
+Name: count, dtype: int64
+        </div>
+    </div>
+</div>
+
+<!-- ================================================================ -->
+<!-- 第3页：EDA -->
+<!-- ================================================================ -->
+<div class="page" data-page="3">
+    <div class="page-header">
+        <h1>第三章 探索性数据分析（EDA）</h1>
+        <span class="badge">Part 3</span>
+    </div>
+
+    <div class="section-card">
+        <h2>BI-RADS分级分布</h2>
+        <div class="code-block">
+<span class="cm"># BI-RADS分级分布</span>
+birads_order = [<span class="str">'0'</span>, <span class="str">'1'</span>, <span class="str">'2'</span>, <span class="str">'3'</span>, <span class="str">'4A'</span>, <span class="str">'4B'</span>, <span class="str">'4C'</span>]
+birads_counts = df[<span class="str">'BI-RADS分级'</span>].value_counts().reindex(birads_order).fillna(<span class="num">0</span>)
+print(birads_counts)
+print((birads_counts / len(df) * <span class="num">100</span>).round(<span class="num">2</span>))
+        </div>
+        <div class="output-box">
+BI-RADS分级
+0       1      (0.18%)
+1      18      (3.27%)
+2     114     (20.73%)
+3      91     (16.55%)
+4A    135     (24.55%)
+4B    133     (24.18%)
+4C     58     (10.55%)
+        </div>
+    </div>
+
+    <div class="figure-card">
+        <img src="eda_overview.png" alt="EDA总览图">
+        <div class="fig-caption">图3-1 EDA总览图 —— BI-RADS分级分布、风险等级分布及关键特征关联分析</div>
+    </div>
+
+    <div class="section-card">
+        <h2>BI-RADS与风险等级对应关系</h2>
+        <div class="code-block">
+<span class="cm"># 交叉表分析</span>
+cross_tab_pct = pd.crosstab(df[<span class="str">'BI-RADS分级'</span>], df[<span class="str">'风险等级'</span>], normalize=<span class="str">'index'</span>) * <span class="num">100</span>
+print(cross_tab_pct.round(<span class="num">1</span>))
+        </div>
+        <div class="output-box">
+风险等级         中风险    低风险    高风险
+BI-RADS分级                    
+0          100.0    0.0    0.0
+1            0.0  100.0    0.0
+2            0.0  100.0    0.0
+3          100.0    0.0    0.0
+4A         100.0    0.0    0.0
+4B           0.0    0.0  100.0
+4C           0.0    0.0  100.0
+        </div>
+        <div class="callout callout-success"><strong>关键发现：</strong>BI-RADS分级与三分类风险等级完全对应，映射关系清晰：1-2 低风险，3-4A 中风险，4B-4C 高风险。</div>
+    </div>
+</div>
+
+<!-- ================================================================ -->
+<!-- 第4页：文本挖掘与特征工程 -->
+<!-- ================================================================ -->
+<div class="page" data-page="4">
+    <div class="page-header">
+        <h1>第四章 文本挖掘与特征工程</h1>
+        <span class="badge">Part 4</span>
+    </div>
+
+    <div class="section-card">
+        <h2>文本清洗</h2>
+        <div class="code-block">
+<span class="kw">def</span> preprocess_text(text):
+    <span class="str">"""清洗报告文本，保留中文字符和基本标点"""</span>
+    <span class="kw">if</span> pd.isna(text):
+        <span class="kw">return</span> <span class="str">''</span>
+    text = str(text)
+    text = re.sub(<span class="str">r'[^\u4e00-\u9fa5a-zA-Z0-9，。、：；（）\s]'</span>, <span class="str">''</span>, text)
+    text = re.sub(<span class="str">r'\s+'</span>, <span class="str">' '</span>, text).strip()
+    <span class="kw">return</span> text
+
+df[<span class="str">'REPORT_clean'</span>] = df[<span class="str">'REPORTDESCRIBE'</span>].apply(preprocess_text)
+        </div>
+    </div>
+
+    <div class="section-card">
+        <h2>中文分词（jieba）+ TF-IDF向量化</h2>
+        <div class="code-block">
+<span class="cm"># jieba分词</span>
+df[<span class="str">'REPORT_words'</span>] = df[<span class="str">'REPORT_clean'</span>].apply(<span class="kw">lambda</span> x: <span class="str">' '</span>.join(jieba.cut(x)))
+
+<span class="cm"># TF-IDF向量化</span>
+tfidf = TfidfVectorizer(max_features=<span class="num">50</span>, ngram_range=(<span class="num">1</span>, <span class="num">2</span>))
+tfidf_matrix = tfidf.fit_transform(df[<span class="str">'REPORT_words'</span>]).toarray()
+print(<span class="str">f"TF-IDF矩阵维度: {tfidf_matrix.shape}"</span>)
+        </div>
+        <div class="output-box">
+TF-IDF矩阵维度: (550, 50)
+        </div>
+    </div>
+
+    <div class="figure-card">
+        <img src="diagnosis_wordcloud.png" alt="诊断结果词云">
+        <div class="fig-caption">图4-1 诊断结果词云 —— 高频词汇反映报告文本主要关注肿块、钙化、淋巴结等关键特征</div>
+    </div>
+
+    <div class="section-card">
+        <h2>医学实体提取</h2>
+        <div class="code-block">
+<span class="cm"># 从报告中提取关键医学实体</span>
+<span class="kw">def</span> extract_feature_from_text(text, keywords):
+    <span class="kw">if</span> pd.isna(text):
+        <span class="kw">return</span> <span class="num">0</span>
+    <span class="kw">for</span> kw <span class="kw">in</span> keywords:
+        <span class="kw">if</span> kw <span class="kw">in</span> text:
+            <span class="kw">return</span> <span class="num">1</span>
+    <span class="kw">return</span> <span class="num">0</span>
+
+df[<span class="str">'has_tumor'</span>] = df[<span class="str">'REPORTDESCRIBE'</span>].apply(<span class="kw">lambda</span> x: extract_feature_from_text(x, [<span class="str">'肿块'</span>, <span class="str">'占位'</span>]))
+df[<span class="str">'has_calcification'</span>] = df[<span class="str">'REPORTDESCRIBE'</span>].apply(<span class="kw">lambda</span> x: extract_feature_from_text(x, [<span class="str">'钙化'</span>]))
+df[<span class="str">'has_lymph'</span>] = df[<span class="str">'REPORTDESCRIBE'</span>].apply(<span class="kw">lambda</span> x: extract_feature_from_text(x, [<span class="str">'淋巴结'</span>]))
+df[<span class="str">'has_spiculation'</span>] = df[<span class="str">'REPORTDESCRIBE'</span>].apply(<span class="kw">lambda</span> x: extract_feature_from_text(x, [<span class="str">'毛刺'</span>, <span class="str">'分叶'</span>]))
+        </div>
+    </div>
+
+    <div class="section-card">
+        <h2>Word2Vec 词嵌入</h2>
+        <div class="code-block">
+<span class="cm"># Word2Vec训练</span>
+sentences = [jieba.lcut(text) <span class="kw">for</span> text <span class="kw">in</span> df[<span class="str">'REPORT_clean'</span>]]
+w2v_model = Word2Vec(sentences, vector_size=<span class="num">100</span>, window=<span class="num">5</span>, min_count=<span class="num">2</span>, workers=<span class="num">4</span>)
+
+<span class="cm"># 文档向量化（取平均）</span>
+<span class="kw">def</span> document_vector(words):
+    vectors = [w2v_model.wv[word] <span class="kw">for</span> word <span class="kw">in</span> words <span class="kw">if</span> word <span class="kw">in</span> w2v_model.wv]
+    <span class="kw">if</span> <span class="kw">not</span> vectors:
+        <span class="kw">return</span> np.zeros(w2v_model.vector_size)
+    <span class="kw">return</span> np.mean(vectors, axis=<span class="num">0</span>)
+
+w2v_features = np.array([document_vector(sent) <span class="kw">for</span> sent <span class="kw">in</span> sentences])
+print(<span class="str">f"Word2Vec特征维度: {w2v_features.shape}"</span>)
+        </div>
+        <div class="output-box">
+Word2Vec特征维度: (550, 100)
+        </div>
+    </div>
+
+    <div class="figure-card">
+        <img src="text_feature_comparison.png" alt="文本特征对比图">
+        <div class="fig-caption">图4-2 文本特征对比图 —— 不同文本特征提取方法在低/中/高风险分类中的表现对比</div>
+    </div>
+</div>
+
+<!-- ================================================================ -->
+<!-- 第5页：特征集优化对比 -->
+<!-- ================================================================ -->
+<div class="page" data-page="5">
+    <div class="page-header">
+        <h1>第五章 特征集优化对比实验（S1~S7）</h1>
+        <span class="badge">Part 4 - 深挖一</span>
+    </div>
+
+    <div class="section-card">
+        <h2>实验设计</h2>
+        <p>设计 <strong>7种特征集</strong>，使用随机森林 + 5折交叉验证，逐级增加文本特征维度，验证不同特征组合的效果：</p>
+        <div class="code-block">
+<span class="cm"># 5种特征集交叉验证对比实验</span>
+feature_sets = {
+    <span class="str">'S1: 纯结构化(15维)'</span>:       struct_feats,                    <span class="cm"># 15维</span>
+    <span class="str">'S2: 结构化+文本统计'</span>:         np.hstack([struct_feats, stats]),  <span class="cm"># 20维</span>
+    <span class="str">'S3: 结构化+TF-IDF'</span>:          np.hstack([struct_feats, tfidf]),  <span class="cm"># 65维</span>
+    <span class="str">'S4: 结构化+Word2Vec'</span>:        np.hstack([struct_feats, w2v]),    <span class="cm"># 115维</span>
+    <span class="str">'S5: 结构化+全部文本'</span>:         np.hstack([struct_feats, tfidf, w2v, stats]), <span class="cm"># 170维</span>
+    <span class="str">'S6: 结构化+BERT'</span>:            np.hstack([struct_feats, bert]),   <span class="cm"># 220维</span>
+    <span class="str">'S7: 结构化+全部文本+BERT'</span>:   np.hstack([struct_feats, tfidf, w2v, stats, bert]), <span class="cm"># 235维</span>
+}
+
+<span class="kw">for</span> name, X <span class="kw">in</span> feature_sets.items():
+    scores = cross_val_score(RandomForestClassifier(n_estimators=<span class="num">200</span>),
+                             X, y_3class, cv=StratifiedKFold(<span class="num">5</span>, shuffle=True, random_state=<span class="num">42</span>))
+    results.append({<span class="str">'特征集'</span>: name, <span class="str">'平均准确率'</span>: scores.mean()})
+        </div>
+    </div>
+
+    <div class="section-card">
+        <h2>对比结果</h2>
+        <div class="output-box">
+特征工程优化对比报告 — 排名
+======================================================================
+排名   | 特征集                       |   维度 |        准确率 |         F1
+------------------------------------------------------------
+   1 | S5: 结构化+全部文本              | 170 | 0.6727 | 0.6690
+   2 | S7: 结构化+全部文本+BERT      | 235 | 0.6618 | 0.6586
+   3 | S4: 结构化+Word2Vec          | 115 | 0.6709 | 0.6696
+   4 | S3: 结构化+TF-IDF            |  65 | 0.6509 | 0.6483
+   5 | S2: 结构化+文本统计              |  20 | 0.6382 | 0.6349
+   6 | S6: 结构化+BERT              | 220 | 0.6255 | 0.6201
+   7 | S1: 纯结构化(15维)             |  15 | 0.6200 | 0.6151
+        </div>
+        <div class="callout callout-success"><strong>最优：S5（结构化+TF-IDF+Word2Vec+文本统计）</strong>，准确率 67.27%。BERT 嵌入反而导致性能下降，可能由于预训练领域不匹配。</div>
+    </div>
+
+    <div class="section-card">
+        <h2>特征工程小结</h2>
+        <ul>
+            <li><strong>S5（结构化 + 全部文本）</strong> 为最优特征组合</li>
+            <li>BERT 嵌入（S6）反而导致性能下降，可能由于预训练领域不匹配 + 维度灾难</li>
+            <li>最终选择 <strong>结构化特征 + TF-IDF + Word2Vec</strong> 作为建模基础</li>
+        </ul>
+    </div>
+</div>
+
+<!-- ================================================================ -->
+<!-- 第6页：建模预测 -->
+<!-- ================================================================ -->
+<div class="page" data-page="6">
+    <div class="page-header">
+        <h1>第六章 建模预测与评估</h1>
+        <span class="badge">Part 5</span>
+    </div>
+
+    <div class="section-card">
+        <h2>数据划分与标准化</h2>
+        <div class="code-block">
+<span class="cm"># 分层抽样划分</span>
+X_train, X_test, y_train, y_test = train_test_split(
+    X_full, y, test_size=<span class="num">0.2</span>, random_state=<span class="num">42</span>, stratify=y)
+print(<span class="str">f"训练集: {len(X_train)}, 测试集: {len(X_test)}"</span>)
+
+<span class="cm"># 标准化</span>
+scaler = StandardScaler()
+X_train_scaled = scaler.fit_transform(X_train)
+X_test_scaled = scaler.transform(X_test)
+        </div>
+        <div class="output-box">
+训练集大小: 440, 测试集大小: 110
+训练集分布:
+4A    108   4B    107   2      92   3      73   4C    46   1      14
+        </div>
+    </div>
+
+    <div class="section-card">
+        <h2>多模型对比</h2>
+        <div class="code-block">
+<span class="cm"># 对比8种分类器</span>
+models = {
+    <span class="str">'随机森林'</span>: RandomForestClassifier(n_estimators=<span class="num">200</span>, random_state=<span class="num">42</span>),
+    <span class="str">'XGBoost'</span>: XGBClassifier(n_estimators=<span class="num">200</span>, random_state=<span class="num">42</span>),
+    <span class="str">'逻辑回归'</span>: LogisticRegression(max_iter=<span class="num">1000</span>),
+    <span class="str">'SVM'</span>: SVC(probability=True, random_state=<span class="num">42</span>),
+    <span class="str">'KNN'</span>: KNeighborsClassifier(n_neighbors=<span class="num">5</span>),
+    <span class="str">'决策树'</span>: DecisionTreeClassifier(random_state=<span class="num">42</span>),
+    <span class="str">'朴素贝叶斯'</span>: GaussianNB(),
+    <span class="str">'MLP'</span>: MLPClassifier(hidden_layer_sizes=(<span class="num">100</span>,), max_iter=<span class="num">500</span>, random_state=<span class="num">42</span>)
+}
+        </div>
+        <div class="output-box">
+模型对比结果（按准确率排序）:
+随机森林    0.7182    XGBoost   0.7091    SVM       0.6909    MLP       0.6727
+逻辑回归    0.6727    KNN       0.6364    决策树     0.6273    朴素贝叶斯  0.5545
+        </div>
+        <div class="callout callout-info"><strong>最佳模型：随机森林</strong>，测试集准确率 71.82%，加权F1 0.7182，AUC 0.86。</div>
+    </div>
+
+    <div class="figure-card">
+        <img src="model_comparison_overview.png" alt="多模型性能对比图">
+        <div class="fig-caption">图6-1 多模型性能对比图 —— 8种分类器在准确率、F1、AUC等指标上的综合对比</div>
+    </div>
+
+    <div class="figure-card">
+        <img src="best_model_feature_importance.png" alt="最佳模型特征重要性">
+        <div class="fig-caption">图6-2 随机森林特征重要性 Top 15 —— 肿块大小、乳腺构成、肿块边缘为最重要的预测特征</div>
+    </div>
+
+    <div class="section-card">
+        <h2>最终模型评估</h2>
+        <div class="output-box">
+校准后分类报告:
+              precision    recall  f1-score   support
+         低风险       0.60      0.78      0.68        27
+         中风险       0.67      0.64      0.66        45
+         高风险       0.72      0.61      0.66        38
+    accuracy                           0.66       110
+
+混淆矩阵:
+[[21  5  1]
+ [ 8 29  8]
+ [ 6  9 23]]
+        </div>
+        <div class="callout callout-success"><strong>置信度校准效果：</strong>校准前均值61%，<strong>校准后提升至83%</strong>；低置信度样本从61/110降至16/110。</div>
+    </div>
+</div>
+
+<!-- ================================================================ -->
+<!-- 第7页：模型可解释性 -->
+<!-- ================================================================ -->
+<div class="page" data-page="7">
+    <div class="page-header">
+        <h1>第七章 模型可解释性分析（SHAP + LIME）</h1>
+        <span class="badge">Part 6-7</span>
+    </div>
+
+    <div class="section-card">
+        <h2>SHAP 全局可解释性</h2>
+        <div class="code-block">
+<span class="cm"># SHAP TreeExplainer（针对随机森林）</span>
+X_train_summary = shap.kmeans(X_train_scaled, <span class="num">50</span>)
+explainer = shap.TreeExplainer(best_rf)
+shap_values = explainer.shap_values(X_test_scaled)
+
+<span class="cm"># SHAP摘要图（蜜蜂图）</span>
+shap.summary_plot(shap_values, X_test_scaled,
+    feature_names=X_full.columns.tolist(),
+    class_names=[<span class="str">'低风险'</span>, <span class="str">'中风险'</span>, <span class="str">'高风险'</span>],
+    max_display=<span class="num">15</span>)
+        </div>
+        <div class="callout callout-info"><strong>SHAP分析要点：</strong></div>
+        <ul>
+            <li>全局重要性排序：<strong>肿块大小、乳腺构成、肿块边缘</strong> 为 Top 3 特征</li>
+            <li>各类别特征贡献方向各异：高风险类别受肿块大小影响最大</li>
+            <li>文本衍生特征（实体标签）也显示出显著贡献</li>
+        </ul>
+    </div>
+
+    <div class="figure-row">
+        <div class="figure-card">
+            <img src="shap_summary_plot.png" alt="SHAP摘要图">
+            <div class="fig-caption">图7-1 SHAP摘要图（蜜蜂图） — 特征对各类别BI-RADS分级的影响方向与强度</div>
+        </div>
+        <div class="figure-card">
+            <img src="shap_feature_importance_bar.png" alt="SHAP特征重要性柱状图">
+            <div class="fig-caption">图7-2 SHAP特征重要性柱状图 — 各特征平均绝对SHAP值排序</div>
+        </div>
+    </div>
+
+    <div class="figure-card">
+        <img src="shap_dependence_plots.png" alt="SHAP依赖图">
+        <div class="fig-caption">图7-3 SHAP依赖图 — 关键特征取值变化对预测输出的影响趋势</div>
+    </div>
+
+    <div class="figure-row">
+        <div class="figure-card">
+            <img src="shap_waterfall_high_risk.png" alt="高风险样本SHAP瀑布图">
+            <div class="fig-caption">图7-4 高风险样本SHAP瀑布图 — 各特征对该样本预测为高风险的贡献分解</div>
+        </div>
+        <div class="figure-card">
+            <img src="shap_waterfall_low_risk.png" alt="低风险样本SHAP瀑布图">
+            <div class="fig-caption">图7-5 低风险样本SHAP瀑布图 — 各特征对该样本预测为低风险的贡献分解</div>
+        </div>
+    </div>
+
+    <div class="section-card">
+        <h2>LIME 局部解释</h2>
+        <div class="code-block">
+<span class="cm"># LIME局部解释器</span>
+explainer_lime = LimeTabularExplainer(
+    X_train_scaled, feature_names=X_full.columns.tolist(),
+    class_names=[<span class="str">'低风险'</span>, <span class="str">'中风险'</span>, <span class="str">'高风险'</span>],
+    mode=<span class="str">'classification'</span>, random_state=<span class="num">42</span>)
+
+<span class="cm"># 对高风险样本解释</span>
+exp = explainer_lime.explain_instance(X_test_scaled[idx_high], best_rf.predict_proba)
+exp.show_in_notebook(show_table=True)
+        </div>
+        <div class="callout callout-warning"><strong>LIME分析要点：</strong>对高、中、低风险三个样本分别生成局部解释，直观展示每个样本预测中哪些特征起了关键作用。</div>
+    </div>
+
+    <div class="figure-card">
+        <img src="lime_explanation_visual.png" alt="LIME解释可视化">
+        <div class="fig-caption">图7-6 LIME局部解释图 — 对单个高风险样本的特征贡献分解与可视化</div>
+    </div>
+
+    <div class="section-card">
+        <h2>SHAP vs LIME 对比</h2>
+        <table class="data-table">
+            <tr><th>维度</th><th>SHAP</th><th>LIME</th></tr>
+            <tr><td>理论基础</td><td>Shapley值（博弈论）</td><td>局部线性近似</td></tr>
+            <tr><td>全局解释</td><td>支持（摘要图）</td><td>仅局部</td></tr>
+            <tr><td>局部解释</td><td>支持（力图、依赖图）</td><td>核心功能</td></tr>
+            <tr><td>计算效率</td><td>较慢（TreeExplainer较快）</td><td>较快</td></tr>
+            <tr><td>一致性</td><td>数学保证</td><td>近似结果不稳定</td></tr>
+        </table>
+    </div>
+</div>
+
+<!-- ================================================================ -->
+<!-- 第8页：有序分类 -->
+<!-- ================================================================ -->
+<div class="page" data-page="8">
+    <div class="page-header">
+        <h1>第八章 有序分类策略研究</h1>
+        <span class="badge">Part 8 - 深挖二</span>
+    </div>
+
+    <div class="section-card">
+        <h2>研究动机</h2>
+        <p>BI-RADS 分级天然具有<strong>有序性</strong>（1 &lt; 2 &lt; 3 &lt; 4A &lt; 4B &lt; 4C），但普通分类器将其视为无序类别，丢失了序数信息。本部分对比 <strong>5种有序分类方法</strong>，探究利用有序性能否提升预测效果。</p>
+    </div>
+
+    <div class="section-card">
+        <h2>实验设计</h2>
+        <div class="code-block">
+<span class="cm"># 保留6级有序目标变量</span>
+ordinal_map = {<span class="str">'1'</span>:<span class="num">1</span>, <span class="str">'2'</span>:<span class="num">2</span>, <span class="str">'3'</span>:<span class="num">3</span>, <span class="str">'4A'</span>:<span class="num">4</span>, <span class="str">'4B'</span>:<span class="num">5</span>, <span class="str">'4C'</span>:<span class="num">6</span>}
+y_ordinal = df[<span class="str">'BI-RADS分级'</span>].map(ordinal_map).values
+
+<span class="cm"># 方法1：普通多分类（基线，忽略有序性）</span>
+<span class="cm"># 方法2：有序逻辑回归</span>
+<span class="cm"># 方法3：累计链接模型（阈值回归）</span>
+<span class="cm"># 方法4：有序约束随机森林（概率加权期望值）</span>
+<span class="cm"># 方法5：XGBoost有序回归（回归+取整，保留序数信息）</span>
+        </div>
+        <p>统一使用 S5 特征集，5折交叉验证。</p>
+    </div>
+
+    <div class="figure-card">
+        <img src="ordinal_classification_comparison.png" alt="有序分类方法对比图">
+        <div class="fig-caption">图8-1 有序分类方法对比图 — 5种方法在准确率、F1、MAE等指标上的表现</div>
+    </div>
+
+    <div class="section-card">
+        <h2>对比结果</h2>
+        <div class="output-box">
+有序分类方法对比总结
+======================================================================
+                  方法                         描述    准确率   加权F1    MAE
+     5. XGBoost有序回归               回归+取整，保留序数信息 0.4000 0.3923 0.7909
+    3. 累计链接模型(阈值回归) 手动Cumulative Link, K-1个二分类 0.3909 0.3790 0.8727
+        4. 有序约束随机森林               RF + 概率加权期望值 0.3818 0.3577 0.8545
+        2. 有序逻辑回归                mord包OrdinalRidge 0.3727 0.3765 0.8000
+          1. 普通多分类（基线）                   忽略有序性 0.3636 0.3595 0.9000
+        </div>
+        <div class="callout callout-success"><strong>最优：XGBoost有序回归</strong>（准确率40%，MAE=0.79）。比普通多分类高近4个百分点，MAE从0.90降至0.79，证明保留序数信息有效。</div>
+    </div>
+
+    <div class="section-card">
+        <h2>关键结论</h2>
+        <ul>
+            <li><strong>保留序数信息确实有效</strong>——所有有序方法均优于普通多分类基线</li>
+            <li>XGBoost有序回归（回归+取整）最鲁棒，在BI-RADS等级间距不等的情况下表现最佳</li>
+            <li>MAE（平均绝对误差）是更合适的评估指标——临床更关心预测偏差是否在1级以内</li>
+        </ul>
+    </div>
+</div>
+
+<!-- ================================================================ -->
+<!-- 第9页：不平衡策略 -->
+<!-- ================================================================ -->
+<div class="page" data-page="9">
+    <div class="page-header">
+        <h1>第九章 不平衡数据处理策略</h1>
+        <span class="badge">Part 9 - 深挖三</span>
+    </div>
+
+    <div class="section-card">
+        <h2>研究动机</h2>
+        <p>三分类风险标签存在一定的不平衡：低风险24%、中风险41%、高风险35%（最多/最少约为1.7倍）。对比 <strong>6种不平衡处理策略</strong>，验证是否需要额外处理。</p>
+    </div>
+
+    <div class="section-card">
+        <h2>实验设计</h2>
+        <div class="code-block">
+<span class="cm"># 6种策略对比（统一用随机森林）</span>
+strategies = {
+    <span class="str">'0. 基线（无处理）'</span>:              RandomForestClassifier(n_estimators=<span class="num">200</span>),
+    <span class="str">'1. 代价敏感(balanced)'</span>:         RandomForestClassifier(n_estimators=<span class="num">200</span>, class_weight=<span class="str">'balanced'</span>),
+    <span class="str">'2. 随机过采样'</span>:                   RandomForestClassifier(n_estimators=<span class="num">200</span>),  <span class="cm"># + RandomOverSampler</span>
+    <span class="str">'3. SMOTE过采样'</span>:                  RandomForestClassifier(n_estimators=<span class="num">200</span>),  <span class="cm"># + SMOTE</span>
+    <span class="str">'4. SMOTE+Tomek'</span>:                 RandomForestClassifier(n_estimators=<span class="num">200</span>),  <span class="cm"># + SMOTETomek</span>
+    <span class="str">'5. 随机欠采样'</span>:                   RandomForestClassifier(n_estimators=<span class="num">200</span>),  <span class="cm"># + RandomUnderSampler</span>
+}
+        </div>
+    </div>
+
+    <div class="figure-card">
+        <img src="imbalance_strategy_comparison.png" alt="不平衡策略对比图">
+        <div class="fig-caption">图9-1 不平衡处理策略对比图 — 6种策略在准确率、F1、AUC等指标上的综合表现</div>
+    </div>
+
+    <div class="section-card">
+        <h2>对比结果</h2>
+        <div class="output-box">
+不平衡处理策略对比总结
+======================================================================
+                  策略    准确率   加权F1    宏F1    精确率    召回率    AUC
+          0. 基线（无处理） 0.7182 0.7182 0.7171 0.7244 0.7182 0.8572
+ 1. 代价敏感学习(balanced) 0.7091 0.7072 0.7107 0.7153 0.7091 0.8522
+         3. SMOTE过采样 0.7091 0.7086 0.7100 0.7155 0.7091 0.8567
+         4. SMOTE+Tomek 0.7000 0.6996 0.7012 0.7051 0.7000 0.8435
+          2. 随机过采样 0.6909 0.6905 0.6904 0.6905 0.6909 0.8474
+          5. 随机欠采样 0.6818 0.6828 0.6828 0.6839 0.6818 0.8387
+        </div>
+        <div class="callout callout-warning"><strong>反直觉结论：基线（无处理）最佳。</strong> 准确率71.82%，宏F1 0.7171，AUC 0.8572。原因：不平衡程度仅1.7倍，采样反而破坏原始分布。</div>
+    </div>
+
+    <div class="section-card">
+        <h2>关键结论</h2>
+        <ul>
+            <li><strong>不平衡处理不是"必须做"的</strong>——要根据实际数据诊断后再决定</li>
+            <li>三分类的不平衡程度仅1.7倍，属于轻微不平衡</li>
+            <li>预处理中的 <strong>分层抽样（stratified split）</strong> 已保证训练/测试集比例一致，这才是关键</li>
+            <li>采样方法（过采样/欠采样）反而引入了噪声或丢失了信息</li>
+        </ul>
+    </div>
+</div>
+
+<!-- ================================================================ -->
+<!-- 第10页：交互看板 -->
+<!-- ================================================================ -->
+<div class="page" data-page="10">
+    <div class="page-header">
+        <h1>第十章 交互式可视化看板</h1>
+        <span class="badge">Part 10</span>
+    </div>
+
+    <div class="section-card">
+        <h2>Pyecharts 看板</h2>
+        <p>将前述所有实验结果整合为 <strong>7个交互式选项卡</strong>，方便一站式查看项目全貌：</p>
+        <table class="data-table">
+            <tr><th>选项卡</th><th>内容</th></tr>
+            <tr><td>I</td><td>项目概览：数据集规模、分类分布</td></tr>
+            <tr><td>II</td><td>模型对比：8种分类器性能排序</td></tr>
+            <tr><td>III</td><td>特征集优化：S1~S7 7种特征组合对比</td></tr>
+            <tr><td>IV</td><td>特征重要性：随机森林Top特征排序</td></tr>
+            <tr><td>V</td><td>不平衡策略：6种处理方案对比</td></tr>
+            <tr><td>VI</td><td>有序分类：5种有序方法对比</td></tr>
+            <tr><td>VII</td><td>样本预测：10个样本预测结果联动展示</td></tr>
+        </table>
+    </div>
+
+    <div class="section-card">
+        <h2>看板实现代码</h2>
+        <div class="code-block">
+<span class="cm"># 看板核心：Tab + 各图表渲染函数</span>
+<span class="kw">from</span> pyecharts.charts <span class="kw">import</span> Tab, Bar, Pie, Line
+<span class="kw">from</span> pyecharts <span class="kw">import</span> options <span class="kw">as</span> opts
+
+tab = Tab()
+tab.add(make_overview(),        <span class="str">"I.项目概览"</span>)
+tab.add(make_model_comparison(), <span class="str">"II.模型对比"</span>)
+tab.add(make_feature_set_comparison(), <span class="str">"III.特征集优化"</span>)
+tab.add(make_feature_importance(), <span class="str">"IV.特征重要性"</span>)
+tab.add(make_imbalance_comparison(), <span class="str">"V.不平衡策略"</span>)
+tab.add(make_ordinal_comparison(), <span class="str">"VI.有序分类"</span>)
+tab.add(make_sample_prediction(), <span class="str">"VII.样本预测"</span>)
+tab.render(<span class="str">"DB_final.html"</span>)
+print(<span class="str">"看板已保存: DB_final.html"</span>)
+        </div>
+    </div>
+
+    <div class="section-card">
+        <h2>最终模型管线总结</h2>
+        <div class="callout callout-success">
+            <strong>最终模型管线：</strong><br>
+            S5特征集（结构化15维 + TF-IDF 50维 + Word2Vec 100维 + 文本统计5维 = 170维）
+            <br>→ 随机森林分类器（n_estimators=200）
+            <br>→ 三分类风险预测（低/中/高）
+            <br>→ <strong>测试集 Acc 约 72%，AUC 约 0.86</strong>
+        </div>
+        <div class="callout callout-info">
+            <strong>可改进方向：</strong><br>
+            (1) 收集更多数据，降低6级分类难度（当前仅550条）<br>
+            (2) 领域微调BERT（用乳腺影像报告语料预训练）<br>
+            (3) 引入深度学习端到端模型（TextCNN/BiLSTM）
+        </div>
+    </div>
+</div>
+
+<!-- ========== 页面导航按钮 ========== -->
+<div class="page-nav">
+    <button class="btn-prev" id="prevBtn" onclick="navigate(-1)">上一节</button>
+    <span id="pageIndicator" style="font-size:13px;color:#888;align-self:center;">第 1 / 11 页</span>
+    <button class="btn-next" id="nextBtn" onclick="navigate(1)">下一节</button>
+</div>
+
+</div>
+
+<script>
+// ========== 导航逻辑 ==========
+let currentPage = 0;
+const totalPages = 11;
+
+function navigate(delta) {
+    const newPage = currentPage + delta;
+    if (newPage < 0 || newPage >= totalPages) return;
+    showPage(newPage);
+}
+
+function showPage(idx) {
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    document.querySelector(`.page[data-page="${idx}"]`).classList.add('active');
+    document.querySelectorAll('.nav-item').forEach((item, i) => {
+        item.classList.toggle('active', i === idx);
+        if (i === idx) item.scrollIntoView({ block: 'nearest' });
+    });
+    document.getElementById('prevBtn').disabled = idx === 0;
+    document.getElementById('nextBtn').disabled = idx === totalPages - 1;
+    document.getElementById('pageIndicator').textContent = '第 ' + (idx + 1) + ' / ' + totalPages + ' 页';
+    document.getElementById('mainContent').scrollTop = 0;
+    currentPage = idx;
+}
+
+document.querySelectorAll('.nav-item').forEach((item, idx) => {
+    item.addEventListener('click', () => showPage(idx));
+});
+
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') navigate(1);
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') navigate(-1);
+});
+</script>
+
+</body>
+</html>
