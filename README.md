@@ -121,8 +121,9 @@ and `figures/interactive`; every figure and HTML report is written there.
 - The ordinal-classification experiment improves MAE much more than accuracy, which is
   the expected trade-off when the metric rewards getting the *distance* right rather
   than an exact class.
-- Some dashboard figures reuse results stored as literals in the last cell, so changing
-  a model upstream requires updating them by hand.
+- The dashboard reads the model, ordinal and imbalance tables directly from the result
+  DataFrames, so those stay in sync with the code. The S1–S7 feature-set comparison and
+  the SHAP Top-15 list are still transcribed values and need manual updating.
 
 ## Not archived here
 
@@ -231,7 +232,7 @@ jupyter notebook notebooks/birads_mammography_analysis.ipynb
 - 测试集规模较小，模型之间一两个百分点的差异属于噪声范围，不应解读为排序。
 - 文本特征来自中文临床叙述，流程没有在其他机构的数据上验证过。
 - 有序分类实验提升的是 MAE 而不是准确率，这是"奖励判断距离正确、而不是精确命中类别"时的预期权衡。
-- 看板中有部分图复用了最后一个单元里以字面量写死的结果，上游模型一改就需要手动同步。
+- 看板中模型对比、有序分类、不平衡策略三张表已改为直接读取结果 DataFrame，会随上游自动更新；S1–S7 特征集对比与 SHAP Top15 仍是转录值，需要手动同步。
 
 ## 未收录内容
 
